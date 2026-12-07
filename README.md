@@ -36,7 +36,7 @@
 
 - 从本仓库的 GitHub Release 下载 `ordinotarum.zip`，上传到 Agent 客户端的技能上传/安装界面
 - 或直接把 `ordinotarum.zip` 发送给模型，由其在客户端完成安装
-- 在仓库根目录生成安装包：`python -c "import zipfile,pathlib; z=zipfile.ZipFile('ordinotarum.zip','w',zipfile.ZIP_DEFLATED); [z.write(p,p.as_posix()) for p in [pathlib.Path('SKILL.md'),*sorted(pathlib.Path('references').rglob('*.md')),*sorted(pathlib.Path('scripts').rglob('*.py'))]]; z.close()"`
+- 在仓库根目录生成安装包：`python -c "import zipfile,pathlib; z=zipfile.ZipFile('ordinotarum.zip','w',zipfile.ZIP_DEFLATED); files=[pathlib.Path('SKILL.md'),*sorted(pathlib.Path('references').rglob('*.md')),*sorted(pathlib.Path('scripts').rglob('*.py'))]; [z.write(p,p.as_posix()) for p in files if '__pycache__' not in p.parts]; z.close()"`
 
 ### 在对话中激活
 
