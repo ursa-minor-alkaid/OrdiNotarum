@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""本地 HTML 幻灯片文字提取脚本（ordinote-extract 功能）
+"""本地 HTML 幻灯片文字提取脚本（ordinotarum-extract 功能）
 
 功能：
     从自包含 HTML 幻灯片中逐页提取文字，生成 markdown 提取文件。
-    提取文件是"原始素材"，后续按 references/ordinote-wash.md 的
+    提取文件是"原始素材"，后续按 references/ordinotarum-wash.md 的
     规则做整理（修错别字、去空格换行等）。
     页面结构规范时优先改用同目录的 wash_html.py：它按 HTML 语义重建
     结构与图注、把图片与内联 SVG 落盘，一步完成提取与清洗，输出

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 r"""
-Word（.docx）→ Markdown 转换脚本（ordinote-extract 功能 · Word 分册）
+Word（.docx）→ Markdown 转换脚本（ordinotarum-extract 功能 · Word 分册）
 
 功能：
     将 .docx 文件转换为 markdown 文件，尽可能保留 Word 的格式信息。
@@ -699,7 +699,7 @@ def convert_file(src, opts):
 
 def parse_args(argv):
     ap = argparse.ArgumentParser(
-        description="Word（.docx）→ Markdown 转换（ordinote-extract）",
+        description="Word（.docx）→ Markdown 转换（ordinotarum-extract）",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "示例：\n"

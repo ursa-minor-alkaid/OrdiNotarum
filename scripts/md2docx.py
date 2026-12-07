@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Markdown 批量导出 Word 脚本（ordinote-export 功能 · Word 分册）
+Markdown 批量导出 Word 脚本（ordinotarum-export 功能 · Word 分册）
 
 功能：
     把 markdown 笔记批量导出为 .docx，尽量忠实还原 markdown 原始效果：

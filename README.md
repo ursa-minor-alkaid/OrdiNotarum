@@ -1,4 +1,4 @@
-<h1 align="center">Ordinote: General Note Organizer</h1>
+<h1 align="center">OrdiNotarum: General Note Organizer</h1>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="version">
@@ -11,12 +11,12 @@
 
 | # | 功能      | 说明                                                                | 定义文件                                  |
 | - | ------- | ----------------------------------------------------------------- | ------------------------------------- |
-| 1 | PDF/PPT/Word/图片/HTML提取 | 调用脚本提取 PDF/PPT/DOC/图片/HTML 文字为提取稿（本地或 MinerU API）；Word（.docx）本地转换为保留格式的 markdown；自包含 HTML 幻灯片优先用 `wash_html.py` 产出结构化清洗稿（标题、列表、表格、代码与图注按语义还原，图片与 SVG 落盘），或用 `extract_html.py` 逐页提取纯文本；只负责提取与 HTML 结构化清洗，后续整理与核对交由 `ordinote-wash`；提取失败如实告知，不编造 | `references/ordinote-extract.md`        |
-| 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / HTML 清洗稿与提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音；在原文件上修改另存为 `笔记去噪-{YYMMDD}.md`（HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）；不添加不删改内容             | `references/ordinote-wash.md`         |
-| 3 | 规范化整理   | 将笔记重组为结构清晰的标准化笔记（`{原文件名}-标准化.md`）：有以往整理笔记则参考其格式，否则按笔记逻辑自行组织；仅调序不改内容，疑点用 `<mark>` 标注 | `references/ordinote-standardize.md`    |
-| 4 | 添加内容    | 将新笔记（子笔记）按内容归入已有的整理笔记（母笔记），格式向母笔记看齐；分无损add（全部归入，母/子内容零删改）与去重add（先比对母笔记已有内容、剔除重复部分，生成合并计划经用户确认后再加入）两种模式，未指定模式时先询问用户 | `references/ordinote-add.md`          |
-| 5 | 补充完善    | 识别笔记中缩写、略写、乱码公式等略写部分，联网搜索补全；新增内容用淡粉色 `<mark>` 高亮，原公式旁追加 LaTeX 转写  | `references/ordinote-enrich.md`       |
-| 6 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题加大一号、行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档字号各减一号、行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/ordinote-export.md`       |
+| 1 | PDF/PPT/Word/图片/HTML提取 | 调用脚本提取 PDF/PPT/DOC/图片/HTML 文字为提取稿（本地或 MinerU API）；Word（.docx）本地转换为保留格式的 markdown；自包含 HTML 幻灯片优先用 `wash_html.py` 产出结构化清洗稿（标题、列表、表格、代码与图注按语义还原，图片与 SVG 落盘），或用 `extract_html.py` 逐页提取纯文本；只负责提取与 HTML 结构化清洗，后续整理与核对交由 `ordinotarum-wash`；提取失败如实告知，不编造 | `references/ordinotarum-extract.md`        |
+| 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / HTML 清洗稿与提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音；在原文件上修改另存为 `笔记去噪-{YYMMDD}.md`（HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）；不添加不删改内容             | `references/ordinotarum-wash.md`         |
+| 3 | 规范化整理   | 将笔记重组为结构清晰的标准化笔记（`{原文件名}-标准化.md`）：有以往整理笔记则参考其格式，否则按笔记逻辑自行组织；仅调序不改内容，疑点用 `<mark>` 标注 | `references/ordinotarum-standardize.md`    |
+| 4 | 添加内容    | 将新笔记（子笔记）按内容归入已有的整理笔记（母笔记），格式向母笔记看齐；分无损add（全部归入，母/子内容零删改）与去重add（先比对母笔记已有内容、剔除重复部分，生成合并计划经用户确认后再加入）两种模式，未指定模式时先询问用户 | `references/ordinotarum-add.md`          |
+| 5 | 补充完善    | 识别笔记中缩写、略写、乱码公式等略写部分，联网搜索补全；新增内容用淡粉色 `<mark>` 高亮，原公式旁追加 LaTeX 转写  | `references/ordinotarum-enrich.md`       |
+| 6 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题加大一号、行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档字号各减一号、行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/ordinotarum-export.md`       |
 
 ## 脚本
 
@@ -34,8 +34,9 @@
 
 ### 安装
 
-- 将 `ordinote-organizer.zip` 上传到 Agent 客户端的技能上传/安装界面
-- 直接将 `ordinote-organizer.zip` 发送给模型，让其帮忙在客户端安装
+- 从本仓库的 GitHub Release 下载 `ordinotarum.zip`，上传到 Agent 客户端的技能上传/安装界面
+- 或直接把 `ordinotarum.zip` 发送给模型，由其在客户端完成安装
+- 在仓库根目录生成安装包：`python -c "import zipfile,pathlib; z=zipfile.ZipFile('ordinotarum.zip','w',zipfile.ZIP_DEFLATED); [z.write(p,p.as_posix()) for p in [pathlib.Path('SKILL.md'),*sorted(pathlib.Path('references').rglob('*.md')),*sorted(pathlib.Path('scripts').rglob('*.py'))]]; z.close()"`
 
 ### 在对话中激活
 
@@ -75,7 +76,7 @@ PDF 导出复用本机 Markdown Preview Enhanced（MPE）扩展自带的主题�
 python scripts/md2pdf.py <文件或目录> [--out 输出目录] [--theme github-light] [--paper A4]
 ```
 
-输出默认放在源文件同目录、与源文件同名；完整选项与降级行为见 `references/ordinote-export.md`。
+输出默认放在源文件同目录、与源文件同名；完整选项与降级行为见 `references/ordinotarum-export.md`。
 
 已知差异：公式与 mermaid 图正常渲染；代码块无语法高亮；`tikz` 代码块不渲染（MPE 的 tikz 引擎在扩展内部，外部脚本无法调用），在 PDF 中以代码文本呈现。
 
@@ -117,7 +118,7 @@ python scripts/md2docx.py <文件或目录> [--out 输出目录] [--skip-existin
 - 公式转成 Word 原生公式对象（OMML），多行 `aligned` 环境按行拆分；无法转换时以 Cambria Math 保留 LaTeX 原文并在汇总中计数
 - mermaid 与 `tikz` 代码块保留为代码文本；缺失图片以红色提示文字占位并在汇总中计数
 
-完整说明见 `references/ordinote-export.md`。
+完整说明见 `references/ordinotarum-export.md`。
 
 ### 笔记工作流
 
@@ -173,4 +174,12 @@ flowchart TB
     style n15 stroke:#00C853,fill:#C8E6C9
     style n16 fill:#FFF9C4,stroke:#FFD600
 ```
+
+### 作为子模块使用
+
+本仓库以 Git 子模块形式纳入 Syntacis 插件（路径 `skills/ordinotarum`），自身保留独立仓库与完整历史。
+
+- 克隆父仓库：`git clone --recurse-submodules https://github.com/ursa-minor-alkaid/Syntacis.git`
+- 已克隆的父仓库：`git submodule update --init --recursive`
+- 在子模块内提交并推送后，回到父仓库执行 `git add skills/ordinotarum` 并提交，以更新 gitlink
 

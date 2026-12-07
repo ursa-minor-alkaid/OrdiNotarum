@@ -2,7 +2,7 @@
 
 ## 功能定义
 
-将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取与 HTML 结构化清洗**：提取稿**不是最终笔记**，后续通过 `ordinote-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）或 `ordinote-add`（添加内容）功能将其转化为笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式，输出可直接作为正式笔记；自包含 HTML 幻灯片优先用 `wash_html.py` 按语义重建结构并把图片与 SVG 落盘，也可用 `extract_html.py` 只取逐页纯文本。MinerU 云端提取默认只接收 Markdown；JSON 版式信息为可选项，仅在用户显式要求时接收。
+将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取与 HTML 结构化清洗**：提取稿**不是最终笔记**，后续通过 `ordinotarum-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）或 `ordinotarum-add`（添加内容）功能将其转化为笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式，输出可直接作为正式笔记；自包含 HTML 幻灯片优先用 `wash_html.py` 按语义重建结构并把图片与 SVG 落盘，也可用 `extract_html.py` 只取逐页纯文本。MinerU 云端提取默认只接收 Markdown；JSON 版式信息为可选项，仅在用户显式要求时接收。
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PDF/PPT 提取（本地 · scripts/extract_pdf_pptx.py）
 
-从 PDF / PPTX 文件中提取全部文字，生成 markdown 提取稿。适用于**文字版** PDF 与 PPT；扫描版 / 图片型 PDF 提取不到文字时（退出码 2）改用 MinerU API。提取稿是「原始素材」，后续按 `ordinote-wash` 规则整理。脚本只读源文件，不改动源文件。
+从 PDF / PPTX 文件中提取全部文字，生成 markdown 提取稿。适用于**文字版** PDF 与 PPT；扫描版 / 图片型 PDF 提取不到文字时（退出码 2）改用 MinerU API。提取稿是「原始素材」，后续按 `ordinotarum-wash` 规则整理。脚本只读源文件，不改动源文件。
 
 ### 运行
 
@@ -286,7 +286,7 @@ python mineru_api.py 第一章.pdf 第二章.pdf 架构图.png
 - JSON 为可选输出：默认不接收任何 JSON；显式 `--save-json` 时保存 `content_list.json` 与 `layout.json`（不保存 `model.json`）
 - 图片不导出：结果包中的 `images/` 不解压，`full.md` 里的图片引用保持原始相对路径
 - Word（`.docx`）提取优先用本地 `scripts/extract_docx.py`；旧版 `.doc`、扫描件或复杂版式的 Word 文档可改用 MinerU API
-- 内容为 MinerU 解析后的干净 Markdown（含公式 LaTeX、表格等）；后续用 `ordinote-wash` 整理时仍要检查有无缺页
+- 内容为 MinerU 解析后的干净 Markdown（含公式 LaTeX、表格等）；后续用 `ordinotarum-wash` 整理时仍要检查有无缺页
 - 单文件大小上限 200 MB、页数上限 600 页（精准解析 API 官方限制）；多个文件会自动分批（每批 ≤ 50 个）上传解析
 - 超过 600 页的超长文档：用 `--pages` 按页范围多次提取（如 `--pages 1-600`、`--pages 601-1200`），再人工/后续功能合并
 - 注意：网上常见的"10 MB / 20 页"限制属于 **Agent 轻量解析 API**（免登录那个），与我们使用的精准解析 API 无关

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-MinerU API 文字提取脚本（ordinote-extract 功能 · 云端备选）
+MinerU API 文字提取脚本（ordinotarum-extract 功能 · 云端备选）
 
 功能：
     调用 MinerU 精准解析 API（/api/v4），从 PDF/图片/DOC/PPT 等文件中提取
@@ -16,7 +16,7 @@ MinerU API 文字提取脚本（ordinote-extract 功能 · 云端备选）
     分批提交（每批 ≤ 50 个，官方单批上限 200 个），每个文件各自生成
     {原文件名}-提取.md。
 
-    提取文件是"原始素材"，后续按 references/ordinote-wash.md 的规则
+    提取文件是"原始素材"，后续按 references/ordinotarum-wash.md 的规则
     做整理（修错别字、去空格换行等）。
 
 用法：

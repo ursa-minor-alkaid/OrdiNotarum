@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-本地 PDF/PPTX 文字提取脚本（ordinote-extract 功能）
+本地 PDF/PPTX 文字提取脚本（ordinotarum-extract 功能）
 
 功能：
     从 PDF / PPTX 文件中提取全部文字，生成 markdown 提取文件。
-    提取文件是"原始素材"，后续按 references/ordinote-wash.md 的
+    提取文件是"原始素材"，后续按 references/ordinotarum-wash.md 的
     规则做整理（修错别字、去空格换行等）。
 
 用法：

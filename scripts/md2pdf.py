@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Markdown 批量导出 PDF 脚本（ordinote-export 功能）
+Markdown 批量导出 PDF 脚本（ordinotarum-export 功能）
 
 功能：
     把 markdown 笔记批量导出为 PDF，版式复用本机 Markdown Preview Enhanced
@@ -576,7 +576,7 @@ def _browser_error(result):
 
 def render_pdf(html_text, pdf_path, browser, wait_ms):
     """无头浏览器打印。临时 HTML 与浏览器 profile 都放在临时目录，用后即删。"""
-    with tempfile.TemporaryDirectory(prefix="ordinote-pdf-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ordinotarum-pdf-") as tmp:
         tmp_dir = Path(tmp)
         html_path = tmp_dir / "page.html"
         tmp_pdf = tmp_dir / "output.pdf"

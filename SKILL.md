@@ -1,5 +1,5 @@
 ---
-name: "ordinote-organizer"
+name: "ordinotarum"
 description: "通用笔记整理相关技能，包括：初始化并整理笔记（OCR结果）、向已有笔记中增添内容、联网搜索补充完善笔记中的略写部分、将笔记规范化整理、提取PDF/PPT/Word/图片/HTML内容并整理成文、将笔记批量导出为 PDF 或 Word 等；用户说有关笔记整理时，使用该技能"
 ---
 
@@ -31,7 +31,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求从零整理原始笔记文字稿（OCR 识别结果或录音转文字内容），生成规范的笔记文档。
 
-请查阅 `references/ordinote-wash.md`，其中详细定义了：
+请查阅 `references/ordinotarum-wash.md`，其中详细定义了：
 
 - 输入来源说明（OCR 识别结果 / 录音转文字内容 / Word 提取稿 / HTML 清洗稿与提取稿，各自的典型错误类型与预处理情况）
 - 输出文件命名规则（`笔记整理-{今日日期}.md`，YYMMDD 格式；HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）
@@ -44,7 +44,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求将新的笔记（子笔记）合并到已有整理好的笔记（母笔记）中。提供两种模式：无损add 将子笔记全部归入母笔记、母/子内容零删改；去重add 先通读母笔记、剔除子笔记中与其重复的部分，生成合并计划经用户确认后再执行。用户只要求 add 而未指定模式时，必须先询问使用哪种模式，不得自行选择。
 
-请查阅 `references/ordinote-add.md`，其中详细定义了：
+请查阅 `references/ordinotarum-add.md`，其中详细定义了：
 
 - 模式选择规则（未说明无损add / 去重add 时先询问用户）
 - 两种模式通用的母笔记与子笔记归类规则（按内容匹配到对应母笔记，可归入多个母笔记）
@@ -56,7 +56,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求对指定笔记进行补充完善，即识别笔记中所有只是略写、缩写、一笔带过的部分，联网搜索后补全，并用 `<mark>` 高亮标出。
 
-请查阅 `references/ordinote-enrich.md`，其中详细定义了：
+请查阅 `references/ordinotarum-enrich.md`，其中详细定义了：
 
 - 略写部分的识别标准（缩写、未展开的概念、省略内容、乱码公式等）
 - 联网搜索与补充的处理流程
@@ -68,7 +68,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求将已有笔记重新组织为结构清晰、逻辑完整的整理版笔记（格式自适应）。
 
-请查阅 `references/ordinote-standardize.md`，其中详细定义了：
+请查阅 `references/ordinotarum-standardize.md`，其中详细定义了：
 
 - 输出文件命名规则（`{原文件名称}-整理版.md`）
 - 格式确定规则（有以往整理好的笔记则参考其格式；没有或用户没说，则按笔记逻辑内容自行组织）
@@ -78,9 +78,9 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求将 PDF/PPT/Word/图片/HTML 的内容提取、整理出来（如"把这个 PPT 整理成文档""提取这个 PDF 的内容""把这张图片里的文字提取出来""把 Word 笔记转成 markdown""把这个 HTML 幻灯片提取成笔记"）。
 
-请查阅 `references/ordinote-extract.md`，其中详细定义了：
+请查阅 `references/ordinotarum-extract.md`，其中详细定义了：
 
-- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `ordinote-wash` 完成（HTML 幻灯片先由 `wash_html.py` 完成结构清洗，`ordinote-wash` 阶段只做核对）
+- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `ordinotarum-wash` 完成（HTML 幻灯片先由 `wash_html.py` 完成结构清洗，`ordinotarum-wash` 阶段只做核对）
 - 提取脚本说明（`scripts/` 下的本地 PDF/PPT 脚本、本地 Word 脚本、本地 HTML 清洗与提取脚本、MinerU API 五种方式；均已实现）
 - Word 本地提取（`extract_docx.py`：`.docx` 转 markdown，保留标题层级、列表、行内格式、表格与内嵌图片；楷体批注转淡灰色 `<mark>`，霞鹜文楷正文不误伤；支持目录批量、`--strip-version` 去版本号、`--out` 指定输出目录）
 - HTML 本地提取与清洗（`wash_html.py` 优先：自包含 HTML 幻灯片按语义重建标题、列表、表格、代码块与图注，页脚/导航/页码不入正文，data URI 图片与内联 SVG 落盘，直接产出 `{原文件名}-整理.md`；`extract_html.py` 仅逐页提取纯文本，产出 `{原文件名}-提取.md`；两者只依赖标准库）
@@ -95,7 +95,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求把笔记导出为 PDF 或 Word，或要求把某个目录下的笔记批量导出为 PDF / Word；只说"导出"未指定格式时先确认格式。
 
-请查阅 `references/ordinote-export.md`，其中详细定义了：
+请查阅 `references/ordinotarum-export.md`，其中详细定义了：
 
 - 两种导出脚本：`scripts/md2pdf.py`（PDF；版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档：普通档为默认，正文 10pt、行距 2 倍、图片显式宽度 90%；`--compact` 为紧凑档，字号各减一号、行距 1.75、上下页边距减半、图片显式宽度 70%；代码块自动换行并使用浅灰底）与 `scripts/md2docx.py`（Word；python-docx 生成 .docx，还原标题等级、`<mark>` / span 文字高亮与背景色、图片插入、表格、列表、引用等；公式转 Word 原生公式对象；源笔记只读）
 - 前置条件（PDF 需用户自行安装 Markdown Preview Enhanced 扩展且本机有 Chrome/Edge；Word 需 `pip install python-docx markdown-it-py`，公式另需 latex2mathml（首次运行自动安装）与本机 Office 的 `MML2OMML.XSL`，不需要扩展）

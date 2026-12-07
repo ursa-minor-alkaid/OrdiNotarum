@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""通用 HTML 幻灯片清洗脚本（ordinote-organizer 配套工具）。
+"""通用 HTML 幻灯片清洗脚本（ordinotarum 配套工具）。
 
 定位：
     技能内 scripts/extract_html.py 负责通用的逐页纯文本提取；本脚本在其之后承担
