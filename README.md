@@ -1,11 +1,11 @@
 <h1 align="center">OrdiNotarum: General Note Organizer</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="version">
-  <img src="https://img.shields.io/badge/update-2026.10.20-green" alt="update">
+  <img src="https://img.shields.io/badge/version-2.1.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/update-2026.12.07-green" alt="update">
 </p>
 
-通用笔记整理技能，处理 OCR 识别笔记、课堂笔记、读书笔记等各类 markdown 笔记的整理、合并、补充与归档。
+通用笔记整理技能，处理 OCR 识别笔记、课堂笔记、读书笔记等各类 markdown 笔记的整理、合并与归档。
 
 ## 功能
 
@@ -15,8 +15,7 @@
 | 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / HTML 清洗稿与提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音；在原文件上修改另存为 `笔记去噪-{YYMMDD}.md`（HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）；不添加不删改内容             | `references/ordinotarum-wash.md`         |
 | 3 | 规范化整理   | 将笔记重组为结构清晰的标准化笔记（`{原文件名}-标准化.md`）：有以往整理笔记则参考其格式，否则按笔记逻辑自行组织；仅调序不改内容，疑点用 `<mark>` 标注 | `references/ordinotarum-standardize.md`    |
 | 4 | 添加内容    | 将新笔记（子笔记）按内容归入已有的整理笔记（母笔记），格式向母笔记看齐；分无损add（全部归入，母/子内容零删改）与去重add（先比对母笔记已有内容、剔除重复部分，生成合并计划经用户确认后再加入）两种模式，未指定模式时先询问用户 | `references/ordinotarum-add.md`          |
-| 5 | 补充完善    | 识别笔记中缩写、略写、乱码公式等略写部分，联网搜索补全；新增内容用淡粉色 `<mark>` 高亮，原公式旁追加 LaTeX 转写  | `references/ordinotarum-enrich.md`       |
-| 6 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题加大一号、行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档字号各减一号、行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/ordinotarum-export.md`       |
+| 5 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题加大一号、行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档字号各减一号、行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/ordinotarum-export.md`       |
 
 ## 脚本
 
@@ -40,11 +39,13 @@
 
 ### 在对话中激活
 
-对模型说"整理笔记"、"补充完善这篇笔记"、"把这个 PPT 整理成文档"等即可触发对应功能；技能入口与各功能的详细规范见 `SKILL.md` 与 `references/`
+对模型说"整理笔记"、"把这个 PPT 整理成文档"等即可触发对应功能；技能入口与各功能的详细规范见 `SKILL.md` 与 `references/`
 
 MinerU 提取默认只输出 markdown。需要保留版式 JSON 时，必须在对话中明确说明（如"保留版式信息""同时保留 JSON"），否则不会生成。
 
 文件夹结构与文件归类的整理已独立为 `TexturaNexus` 技能（`textura-nexus`），此类请求在其下处理。
+
+笔记的补充完善与逻辑调整已独立为 `NovaCodium` 技能（`novacodium`），此类请求在其下处理。
 
 ### 配置 MinerU API
 
@@ -141,9 +142,9 @@ flowchart TB
     n3 --> n6["standardize"] & n11["add"]
     n7["临时电子笔记"] --> n6 & n11
     n6 --> n8>"核心笔记文件"]
-    n8 --> n10["enrich"] & n17["resenote"]
+    n8 --> n17["resenote"] & n12["自行整理"]
     n11 --> n8
-    n10 --> n12["自行整理"]
+    n17 --> n12
     n13["补充图片"] --> n8
     n12 --> n14["export"] & n15["部分手动导出"]
     n16["code-fig"] --> n8
@@ -156,7 +157,6 @@ flowchart TB
     n6@{ shape: rounded}
     n11@{ shape: rounded}
     n7@{ shape: cyl}
-    n10@{ shape: rounded}
     n17@{ shape: delay}
     n12@{ shape: lean-r}
     n13@{ shape: lean-r}
