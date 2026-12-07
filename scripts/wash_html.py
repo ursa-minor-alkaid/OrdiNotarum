@@ -11,7 +11,8 @@
 处理内容：
     - 分页：class 含独立单词 slide 的 section / div / article 视为一页，否则依次
       退回多 section 结构、整篇一页；页间以 --- 分隔
-    - 去噪：页脚、导航、termbar 等装饰不写入正文；页码只在标题编号中保留
+    - 去噪：页脚、导航、termbar 等装饰不写入正文；页码只在标题编号中保留；
+      封面副信息行与正文中的署名、权属、课程元信息整行删除
     - 结构：标题层级、导读句、要点列表、表格（跨列行转为表后注释）、代码块、
       图注、定义列表、引用、折叠块按语义还原
     - 资源：data URI 图片解码落盘，内联 SVG 存为独立文件并恢复驼峰属性，
@@ -46,10 +47,27 @@ VOID_TAGS = {
 }
 SKIP_TAGS = {"style", "script", "noscript", "template", "nav"}
 SKIP_CLASSES = {"footer", "termbar"}
+META_CLASSES = {"meta", "byline", "author", "credits", "credit",
+                "copyright", "signature", "sign"}
+STRONG_META_CLASSES = {"byline", "author", "credits", "credit",
+                       "copyright", "signature", "sign"}
 TITLE_CLASSES = {"darktitle", "t", "title"}
 KICK_CLASSES = {"kick", "stkick"}
 TAKEAWAY_CLASSES = {"takeaway", "darksub", "stsub", "sttext"}
 PART_CLASSES = {"dark", "part", "divider", "chapter", "section-break"}
+# 署名与课程元信息：短行命中关键词且带分隔符时整行删除
+SIGN_WORDS = ("讲课人", "讲师", "授课", "主讲", "讲授", "任课", "讲者",
+              "演讲者", "教师", "老师", "整理人", "记录人", "笔记人")
+META_WORDS = ("作者", "署名", "版权", "著作权")
+COURSE_WORDS = ("学校", "学院", "大学", "院系", "学部", "研究所", "教研室",
+                "学期", "学年", "日期", "学时", "学分", "课程编号", "课程号",
+                "教材", "联系方式", "邮箱", "e-mail", "email", "电话",
+                "地址", "邮编")
+RIGHTS_WORDS = ("版权所有", "翻版必究", "copyright", "all rights reserved",
+                "©", "®")
+META_SEP = re.compile(r"[:：|｜·・]")
+META_WORDS_ALL = SIGN_WORDS + META_WORDS + COURSE_WORDS
+META_MAX_LEN = 60
 COMMANDS = {
     "spades.py", "blastn", "makeblastdb", "conda", "grep", "head", "awk",
     "python3", "nproc", "free", "cd", "ls", "samtools", "bwa", "git",
@@ -164,6 +182,46 @@ class Renderer:
         self.missing = []
         self.skip_nodes = set()
         self.base_level = 3
+        self.page_label = ""
+        self.removed = []
+
+    # ---------- 署名与课程元信息 ----------
+    def record_meta(self, where, text):
+        value = squeeze(text)
+        if value:
+            self.removed.append((where, value))
+
+    def meta_noise(self, text):
+        """短行以关键词开头且带分隔符时判为署名或课程元信息。"""
+        value = squeeze(text)
+        if not value or len(value) > META_MAX_LEN:
+            return False
+        low = value.lower()
+        if any(w in low for w in RIGHTS_WORDS):
+            return True
+        if not META_SEP.search(value):
+            return False
+        head = re.split(r"[:：|｜·・]", value, maxsplit=1)[0].strip()
+        return any(head.startswith(w) for w in META_WORDS_ALL)
+
+    def meta_block(self, child):
+        """块级元信息判定；命中时登记并返回 True。"""
+        cls = child.classes
+        text = self.text(child)
+        if cls & META_CLASSES:
+            if cls & STRONG_META_CLASSES or self.meta_noise(text):
+                self.record_meta(self.page_label, text)
+                return True
+            return False
+        if child.tag == "header":
+            if self.meta_noise(text):
+                self.record_meta(self.page_label, text)
+                return True
+            return False
+        if child.tag in ("p", "address", "small") and self.meta_noise(text):
+            self.record_meta(self.page_label, text)
+            return True
+        return False
 
     # ---------- 资源落盘 ----------
     def _next_name(self, ext):
@@ -266,6 +324,8 @@ class Renderer:
         if id(child) in self.skip_nodes:
             return ""
         if child.tag in SKIP_TAGS or child.tag == "footer" or cls & SKIP_CLASSES:
+            return ""
+        if self.meta_block(child):
             return ""
         if "figcap" in cls or child.tag == "figcaption":
             return ""
@@ -633,6 +693,7 @@ class Renderer:
     # ---------- 单页 ----------
     def slide(self, node, index):
         kind = self.kind_of(node, index)
+        self.page_label = "封面" if kind == "cover" else f"第 {index + 1} 页"
         fid = self.footer_id(node)
         kick, kick_node = self.kick_of(node)
         title, title_node = self.title_of(node)
@@ -647,7 +708,9 @@ class Renderer:
                     meta = " · ".join(self.text(s) for s in child.children
                                       if isinstance(s, Node) and s.tag == "span")
                     break
-            parts = [f"# {title}" if title else "", kick, takeaway, meta]
+            if meta:
+                self.record_meta(self.page_label, meta)
+            parts = [f"# {title}" if title else "", kick, takeaway]
             body = self.body_blocks(node)
             parts.extend(body)
             return "\n\n".join(p for p in parts if p)
@@ -764,6 +827,10 @@ def process(src, args):
     assets = Path(args.assets) if args.assets else out.parent / "assets"
     renderer = Renderer(src, out, assets, prefix)
     pages, chars = renderer.run()
+    if renderer.removed:
+        print(f"[去噪] 删除署名与课程元信息 {len(renderer.removed)} 处：")
+        for where, text in renderer.removed:
+            print(f"  - {where}：{text}")
     imgs = sum(1 for s in renderer.saved if s.lower().endswith((".jpg", ".png", ".gif", ".webp")))
     svgs = sum(1 for s in renderer.saved if s.endswith(".svg"))
     extra = f"，缺失图片 {len(renderer.missing)}" if renderer.missing else ""
