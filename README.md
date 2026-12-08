@@ -12,10 +12,10 @@
 | # | 功能      | 说明                                                                | 定义文件                                  |
 | - | ------- | ----------------------------------------------------------------- | ------------------------------------- |
 | 1 | PDF/PPT/Word/图片/HTML提取 | 调用脚本提取 PDF/PPT/DOC/图片/HTML 文字为提取稿（本地或 MinerU API）；Word（.docx）本地转换为保留格式的 markdown；自包含 HTML 幻灯片优先用 `wash_html.py` 产出结构化清洗稿（标题、列表、表格、代码与图注按语义还原，图片与 SVG 落盘），或用 `extract_html.py` 逐页提取纯文本；只负责提取与 HTML 结构化清洗，后续整理与核对交由 `ordinotarum-wash`；提取失败如实告知，不编造 | `references/ordinotarum-extract.md`        |
-| 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / HTML 清洗稿与提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音；在原文件上修改另存为 `笔记去噪-{YYMMDD}.md`（HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）；不添加不删改内容             | `references/ordinotarum-wash.md`         |
+| 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / HTML 清洗稿与提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音与署名权属信息，并用本篇前文已出现的实体消解跨句跨段悬空指代（仅本地消歧、不联网，无法判定时用 `<mark>` 标注）；物理行数 ≤ 300 走单次流程，> 300 按 300 行一窗切分、串行调用子智能体，主 agent 维护跨窗实体追踪表并拼装校验，子智能体不可用时降级分批并如实汇报；在原文件上修改后重命名为 `笔记去噪-{YYMMDD}.md`（HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）；不添加内容，除上述指代还原与噪音删除外不改动正文             | `references/ordinotarum-wash.md`         |
 | 3 | 规范化整理   | 将笔记重组为结构清晰的标准化笔记（`{原文件名}-标准化.md`）：有以往整理笔记则参考其格式，否则按笔记逻辑自行组织；仅调序不改内容，疑点用 `<mark>` 标注 | `references/ordinotarum-standardize.md`    |
 | 4 | 添加内容    | 将新笔记（子笔记）按内容归入已有的整理笔记（母笔记），格式向母笔记看齐；分无损add（全部归入，母/子内容零删改）与去重add（先比对母笔记已有内容、剔除重复部分，生成合并计划经用户确认后再加入）两种模式，未指定模式时先询问用户 | `references/ordinotarum-add.md`          |
-| 5 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题加大一号、行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档字号各减一号、行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/ordinotarum-export.md`       |
+| 5 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题 H1~H6 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档沿用原紧凑字号（正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt），行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/ordinotarum-export.md`       |
 
 ## 脚本
 
@@ -26,7 +26,7 @@
 | `scripts/extract_html.py`   | 本地提取自包含 HTML 幻灯片的逐页文字，生成 `{原文件名}-提取.md`；`class` 含独立单词 `slide` 的 `section` / `div` / `article` 视为一页，页间以 `---` 分隔；表格单元格以 ` \| ` 分隔，图片记 `[IMG]` 或 `[IMG:alt]`；找不到幻灯片容器时按整页提取；只依赖标准库 |
 | `scripts/wash_html.py`      | 本地清洗自包含 HTML 幻灯片，生成 `{原文件名}-整理.md`；按语义重建标题层级（封面 `#`、Part 页 `##`、内容页 `###`）、列表、表格、代码块、图注、定义列表与引用，页脚/导航/页码等装饰不入正文，页间以 `---` 分隔；data URI 图片解码落盘、内联 SVG 存为独立文件并恢复驼峰属性、相对路径图片复制，资源写入 `assets/images/{前缀}-figs/` 与 `assets/svgs/{前缀}-svgs/`；支持目录批量、`--out` / `--outdir` / `--assets` / `--prefix` / `--skip-existing`；只依赖标准库 |
 | `scripts/mineru_api.py`    | MinerU 精准解析 API（云端备选），适用于扫描件、复杂版式；支持 PDF/PPT/DOC 及图片（png/jpg/jpeg/jp2/webp/gif/bmp）OCR，支持多文件批量（每批 ≤ 50 个）与指定页码解析；默认只输出 Markdown，显式加 `--save-json` 时才额外保存 `content_list.json` 与 `layout.json`，不导出图片；Token 通过 PowerShell 配置到环境变量 `MINERU_API_TOKEN` |
-| `scripts/md2pdf.py`        | 批量把 markdown 笔记导出为 PDF，版式复用本机 MPE 扩展样式：无头 Chrome 打印，样式与 mermaid 取自本机 MPE 扩展，公式用 KaTeX 渲染并内嵌字体；普通档为默认（正文 10pt、行距 2 倍、图片宽度 90%），`--compact` 切紧凑档（字号各减一号、行距 1.75、上下页边距减半、图片宽度 70%）；代码块自动换行并使用浅灰底；导出后自检整页缩放并在汇总中单独提示；需要本机已装 MPE 扩展与 Chrome/Edge，不下载依赖，源笔记只读 |
+| `scripts/md2pdf.py`        | 批量把 markdown 笔记导出为 PDF，版式复用本机 MPE 扩展样式：无头 Chrome 打印，样式与 mermaid 取自本机 MPE 扩展，公式用 KaTeX 渲染并内嵌字体；普通档为默认（正文 10pt、标题 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、图片宽度 90%），`--compact` 切紧凑档（正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt、行距 1.75、上下页边距减半、图片宽度 70%）；代码块自动换行并使用浅灰底；导出后自检整页缩放并在汇总中单独提示；需要本机已装 MPE 扩展与 Chrome/Edge，不下载依赖，源笔记只读 |
 | `scripts/md2docx.py`       | 批量把 markdown 笔记导出为 Word（.docx）：python-docx 原生构建，还原 Heading 1-6 标题样式、加粗/斜体/删除线/下划线、`<mark>` 与 span 的任意背景色文字底纹、行内代码与代码块、引用、嵌套列表、表格、超链接与图片（本地/远程/data URI，按版心缩放）；公式转成 Word 原生公式对象（OMML），转换失败时退回 LaTeX 原文；基础依赖 `python-docx`、`markdown-it-py`，公式的附加依赖见“导出 Word”；源笔记只读 |
 
 ## 使用

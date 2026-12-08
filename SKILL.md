@@ -35,11 +35,12 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 请查阅 `references/ordinotarum-wash.md`，其中详细定义了：
 
 - 输入来源说明（OCR 识别结果 / 录音转文字内容 / Word 提取稿 / HTML 清洗稿与提取稿，各自的典型错误类型与预处理情况）
-- 输出文件命名规则（`笔记整理-{今日日期}.md`，YYMMDD 格式；HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）
-- 错别字修正原则与方法（仅修正明显错误，保持原文意思不变）
-- 公式的 LaTeX 转写规则（`$...$` / `$$...$$`，无法确定原意的保留原样并标注）
-- 输出示例
-- 内容完整性等注意事项
+- 处理流程与规模判定（物理行数 ≤ 300 行走单次流程；> 300 行按 300 行一窗切分，优先串行调用子智能体，主 agent 负责切窗、维护跨窗实体与术语追踪表、拼装写回与跨窗校验；不支持子智能体或调用失败时降级为主 agent 分批处理，并如实汇报）
+- 输出文件命名规则（`笔记去噪-{今日日期}.md`，YYMMDD 格式；HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）
+- 错别字与口音修正原则（仅修正明显错误，保持原文意思不变，不调整原文顺序）
+- 公式的 LaTeX 转写、去除提取噪音、去除署名与权属信息的规则与示例
+- 文内指代消歧规则（只用本篇前文已出现的实体替换跨句、跨段悬空指代，禁止联网与外部补全；无法判定的用 `<mark>` 标注）
+- 完整性核对（元素计数与窗口行号覆盖率）与内容完整性等注意事项
 
 ### 2. 向已有笔记中继续增添内容
 
@@ -71,7 +72,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 请查阅 `references/ordinotarum-extract.md`，其中详细定义了：
 
-- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `ordinotarum-wash` 完成（HTML 幻灯片先由 `wash_html.py` 完成结构清洗，`ordinotarum-wash` 阶段只做核对）
+- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `ordinotarum-wash` 完成（HTML 幻灯片先由 `wash_html.py` 完成结构清洗，`ordinotarum-wash` 阶段只做核对与文内指代消歧）
 - 提取脚本说明（`scripts/` 下的本地 PDF/PPT 脚本、本地 Word 脚本、本地 HTML 清洗与提取脚本、MinerU API 五种方式；均已实现）
 - Word 本地提取（`extract_docx.py`：`.docx` 转 markdown，保留标题层级、列表、行内格式、表格与内嵌图片；楷体批注转淡灰色 `<mark>`，霞鹜文楷正文不误伤；支持目录批量、`--strip-version` 去版本号、`--out` 指定输出目录）
 - HTML 本地提取与清洗（`wash_html.py` 优先：自包含 HTML 幻灯片按语义重建标题、列表、表格、代码块与图注，页脚/导航/页码不入正文，data URI 图片与内联 SVG 落盘，直接产出 `{原文件名}-整理.md`；`extract_html.py` 仅逐页提取纯文本，产出 `{原文件名}-提取.md`；两者只依赖标准库）
@@ -88,7 +89,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 请查阅 `references/ordinotarum-export.md`，其中详细定义了：
 
-- 两种导出脚本：`scripts/md2pdf.py`（PDF；版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档：普通档为默认，正文 10pt、行距 2 倍、图片显式宽度 90%；`--compact` 为紧凑档，字号各减一号、行距 1.75、上下页边距减半、图片显式宽度 70%；代码块自动换行并使用浅灰底）与 `scripts/md2docx.py`（Word；python-docx 生成 .docx，还原标题等级、`<mark>` / span 文字高亮与背景色、图片插入、表格、列表、引用等；公式转 Word 原生公式对象；源笔记只读）
+- 两种导出脚本：`scripts/md2pdf.py`（PDF；版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档：普通档为默认，正文 10pt、标题 H1~H6 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、图片显式宽度 90%；`--compact` 为紧凑档，正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt、行距 1.75、上下页边距减半、图片显式宽度 70%；代码块自动换行并使用浅灰底）与 `scripts/md2docx.py`（Word；python-docx 生成 .docx，还原标题等级、`<mark>` / span 文字高亮与背景色、图片插入、表格、列表、引用等；公式转 Word 原生公式对象；源笔记只读）
 - 前置条件（PDF 需用户自行安装 Markdown Preview Enhanced 扩展且本机有 Chrome/Edge；Word 需 `pip install python-docx markdown-it-py`，公式另需 latex2mathml（首次运行自动安装）与本机 Office 的 `MML2OMML.XSL`，不需要扩展）
 - 常用选项（通用：`--out`、`--skip-existing`、`--exclude`；PDF 专有：`--compact`、`--theme`、`--paper`、`--margin`、`--wait` 等；Word 专有：`--omml-xsl`）
 - 渲染情况与降级行为（PDF：公式在解析前抽取并由 KaTeX 渲染，支持 `array` 等多行环境；Word：公式经 latex2mathml + MML2OMML.XSL 转为 OMML，多行环境按行拆分，转换失败时以 Cambria Math 按原 LaTeX 文本呈现并计数；`tikz` 两种格式均不渲染；mermaid 仅 PDF 渲染；Word 中缺失图片插入红色提示并计数；未装基础依赖时报错退出）

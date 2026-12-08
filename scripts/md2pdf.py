@@ -5,14 +5,15 @@ Markdown 批量导出 PDF 脚本（ordinotarum-export 功能）
 
 功能：
     把 markdown 笔记批量导出为 PDF，版式复用本机 Markdown Preview Enhanced
-    （MPE）扩展自带的样式与图表资源；字号在 Word 导出的基础上整体加大
-    一号，行距固定 2 倍；代码块自动换行并使用浅灰底。不需要下载任何东西：
+    （MPE）扩展自带的样式与图表资源。普通档正文 10pt，标题 H1~H6 为
+    20/18/16/14/13/12pt，文档标题 24pt，标题行距 1.3；紧凑档沿用原紧凑字号
+    （正文 9pt，标题 14/13/12/11.5/11/10.5pt，文档标题 19pt），正文行距 1.75、
+    标题行距 2。代码块自动换行并使用浅灰底。不需要下载任何东西：
     解析用已安装的 markdown-it-py，主题样式与 mermaid 取自 MPE 扩展目录，
     公式渲染引擎取自本机已装的其它扩展，打印用本机 Chrome / Edge 的无头模式。
 
-    版式分普通与紧凑两档，默认为普通档；紧凑档所有字号各减一号、行距改为
-    1.75，上下页边距减半、左右不变。图片显式宽度两档都收窄：普通档 90%，
-    紧凑档 70%，换算为 px 后向下取整。紧凑档仅在显式指定 --compact 时启用。
+    版式分普通与紧凑两档，默认为普通档；普通档图片显式宽度收为 90%，紧凑档
+    70%，换算为 px 后向下取整。紧凑档仅在显式指定 --compact 时启用。
 
     公式（$...$ / $$...$$）在 markdown 解析之前抽取，交页面里的 KaTeX 渲染，
     因此 LaTeX 内容不会被 markdown 的转义、强调与段落规则改写。
@@ -34,8 +35,8 @@ Markdown 批量导出 PDF 脚本（ordinotarum-export 功能）
     --prism NAME      代码块配色主题，默认 github（对应 MPE 的 prism_theme）
     --paper SIZE      纸张尺寸，默认 A4
     --margin VALUE    页边距，默认随档位（普通 "1cm 1.8cm"，紧凑 "0.5cm 1.8cm"）
-    --compact         使用紧凑档：字号各减一号、行距 1.75、上下页边距减半、
-                      图片显式宽度收为 70%（普通档为 90%，均向下取整）
+    --compact         使用紧凑档：正文 9pt、标题 14/13/12/11.5/11/10.5pt、
+                      文档标题 19pt、行距 1.75、上下页边距减半、图片宽度 70%
     --wait MS         页面渲染等待时间（毫秒），默认 3000
     --chrome PATH     指定浏览器可执行文件
     --mpe DIR         指定 MPE 扩展目录或其 crossnote 子目录
@@ -121,15 +122,23 @@ DEFAULT_PRISM = "github"
 DEFAULT_PAPER = "A4"
 DEFAULT_WAIT_MS = 3000
 
-# 两档版式。普通档为默认；紧凑档所有字号比普通档小一号（1pt），行距 1.75，
-# 上下页边距减半、左右不变。图片显式宽度两档都收窄：普通档 90%，紧凑档 70%，
-# 换算为 px 后向下取整。
+# 两档版式。普通档为默认，标题使用独立字号阶梯、标题行距 1.3 与更大的
+# 段前距；紧凑档沿用原有紧凑参数（标题行距 2、段前距较小），不再由普通档
+# 统一减一号。图片显式宽度两档都收窄：普通档 90%，紧凑档 70%，换算为 px
+# 后向下取整。
 PRESETS = {
     "normal": {
         "label": "普通",
-        "body": 10, "h1": 15, "h2": 14, "h3": 13, "h4": 12.5,
-        "h5": 12, "h6": 11.5, "doc_title": 20, "code": 9,
+        "body": 10, "h1": 20, "h2": 18, "h3": 16, "h4": 14,
+        "h5": 13, "h6": 12, "doc_title": 24, "code": 9,
         "line_height": 2,
+        "heading_line_height": 1.3,
+        "h1_margin": "16pt 0 6pt",
+        "h2_margin": "14pt 0 5pt",
+        "h3_margin": "10pt 0 4pt",
+        "h4_margin": "9pt 0 3pt",
+        "h5_margin": "8pt 0 3pt",
+        "h6_margin": "8pt 0 2pt",
         "margin": "1cm 1.8cm",
         "image_width_scale": 0.9,
     },
@@ -138,6 +147,13 @@ PRESETS = {
         "body": 9, "h1": 14, "h2": 13, "h3": 12, "h4": 11.5,
         "h5": 11, "h6": 10.5, "doc_title": 19, "code": 8,
         "line_height": 1.75,
+        "heading_line_height": 2,
+        "h1_margin": "10pt 0 4pt",
+        "h2_margin": "10pt 0 4pt",
+        "h3_margin": "6pt 0 4pt",
+        "h4_margin": "6pt 0 4pt",
+        "h5_margin": "6pt 0 4pt",
+        "h6_margin": "6pt 0 4pt",
         "margin": "0.5cm 1.8cm",
         "image_width_scale": 0.7,
     },
@@ -145,7 +161,7 @@ PRESETS = {
 
 # 追加在 MPE 样式之后的打印规则。MPE 自身不写 @page（页边距由它传给
 # puppeteer 的参数控制），纸张与边距需要在导出的 HTML 里补齐。
-# 字号取自 PRESETS：普通档正文在 md2docx.py 的基础上加大 0.5 号、标题加大一号。
+# 字号、标题行距与段前距均取自 PRESETS；两档按各自参数渲染。
 PRINT_CSS_TEMPLATE = """
 @page {{ size: {paper}; margin: {margin}; }}
 html, body {{ background: #fff !important; }}
@@ -164,22 +180,22 @@ html body[for="html-export"] {{ height: auto !important; overflow: visible !impo
   font-family: Calibri, "Microsoft YaHei", "微软雅黑", sans-serif;
   font-weight: 700;
   color: #1F2328;
-  line-height: {line_height};
+  line-height: {heading_line_height};
   break-after: avoid;
   page-break-after: avoid;
 }}
 .markdown-preview h1 {{
-  font-size: {h1}pt; margin: 10pt 0 4pt; padding-bottom: 4pt;
+  font-size: {h1}pt; margin: {h1_margin}; padding-bottom: 4pt;
   border-bottom: 1.5pt solid #D1D9E0;
 }}
 .markdown-preview h2 {{
-  font-size: {h2}pt; margin: 10pt 0 4pt; padding-bottom: 4pt;
+  font-size: {h2}pt; margin: {h2_margin}; padding-bottom: 4pt;
   border-bottom: 0.75pt solid #D1D9E0;
 }}
-.markdown-preview h3 {{ font-size: {h3}pt; margin: 6pt 0 4pt; }}
-.markdown-preview h4 {{ font-size: {h4}pt; margin: 6pt 0 4pt; }}
-.markdown-preview h5 {{ font-size: {h5}pt; margin: 6pt 0 4pt; }}
-.markdown-preview h6 {{ font-size: {h6}pt; margin: 6pt 0 4pt; }}
+.markdown-preview h3 {{ font-size: {h3}pt; margin: {h3_margin}; }}
+.markdown-preview h4 {{ font-size: {h4}pt; margin: {h4_margin}; }}
+.markdown-preview h5 {{ font-size: {h5}pt; margin: {h5_margin}; }}
+.markdown-preview h6 {{ font-size: {h6}pt; margin: {h6_margin}; }}
 .markdown-preview h1.doc-title {{ font-size: {doc_title}pt; text-align: center; }}
 .markdown-preview p {{ margin: 0 0 3pt; }}
 /* 主题给 code 设了 white-space: pre，行内代码遇到超长串会撑宽版心 */
@@ -714,8 +730,9 @@ def process_one(md_path, opts, styles, mpe_dir, katex_dir, browser):
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         description="把 markdown 批量导出为 PDF，套用 Markdown Preview Enhanced 主题，"
-                    "默认普通档（正文 10pt、行距 2 倍、图片宽度 90%）；--compact 切换紧凑档"
-                    "（字号各减一号、行距 1.75、上下页边距减半、图片宽度 70%）",
+                    "默认普通档（正文 10pt、标题 20/18/16/14/13/12pt、文档标题 24pt、"
+                    "图片宽度 90%）；--compact 切换紧凑档（正文 9pt、标题 "
+                    "14/13/12/11.5/11/10.5pt、文档标题 19pt、行距 1.75、图片宽度 70%）",
     )
     parser.add_argument("paths", nargs="+", help="markdown 文件或目录，可多个")
     parser.add_argument("--out", help="输出目录，默认与源文件同目录")
@@ -725,8 +742,8 @@ def parse_args(argv):
     parser.add_argument("--margin", help='页边距，默认随档位：普通 "1cm 1.8cm"，'
                                          '紧凑 "0.5cm 1.8cm"')
     parser.add_argument("--compact", action="store_true",
-                        help="使用紧凑档：字号各减一号、行距 1.75、上下页边距减半、"
-                             "图片显式宽度收为 70%")
+                        help="使用紧凑档：正文 9pt、标题 14/13/12/11.5/11/10.5pt、"
+                             "文档标题 19pt、行距 1.75、上下页边距减半、图片宽度 70%%")
     parser.add_argument("--wait", type=int, default=DEFAULT_WAIT_MS, help="渲染等待毫秒数")
     parser.add_argument("--chrome", help="浏览器可执行文件路径")
     parser.add_argument("--mpe", help="MPE 扩展目录或其 crossnote 子目录")
