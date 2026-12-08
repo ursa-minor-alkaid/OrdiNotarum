@@ -10,6 +10,7 @@
 - [ ] export 新增 html 导出，侧重于可视化演示等展示功能
 - [x] organize 这个子功能独立出去 `2026年10月19日：已完成，独立为 TexturaNexus 技能（textura-nexus）`
 - [ ] 考虑增加一个从很大的pdf中读取单页pdf的功能
+- [x] 新增 caption 模块：批量调视觉 API 为笔记图片生成描述并写回 `2026年12月8日：已完成；caption_images.py + TOML 配置（系统提示词可编辑）+ jsonl 账本幂等续跑`
 
 
 
