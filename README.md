@@ -1,8 +1,8 @@
 <h1 align="center">OrdiNotarum: General Note Organizer</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.1.0-blue" alt="version">
-  <img src="https://img.shields.io/badge/update-2026.12.07-green" alt="update">
+  <img src="https://img.shields.io/badge/version-2.1.1-blue" alt="version">
+  <img src="https://img.shields.io/badge/update-2026.12.08-green" alt="update">
 </p>
 
 通用笔记整理技能，处理 OCR 识别笔记、课堂笔记、读书笔记等各类 markdown 笔记的整理、合并与归档。
@@ -45,7 +45,7 @@ MinerU 提取默认只输出 markdown。需要保留版式 JSON 时，必须在�
 
 文件夹结构与文件归类的整理已独立为 `TexturaNexus` 技能（`textura-nexus`），此类请求在其下处理。
 
-笔记的补充完善与逻辑调整已独立为 `NovaCodium` 技能（`novacodium`），此类请求在其下处理。
+笔记的补充完善与逻辑调整暂未提供，遇到此类请求先向用户说明。
 
 ### 配置 MinerU API
 
