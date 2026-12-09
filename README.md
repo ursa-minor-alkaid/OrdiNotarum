@@ -51,18 +51,7 @@ MinerU 提取默认只输出 markdown。需要保留版式 JSON 时，必须在�
 
 云端提取（`scripts/mineru_api.py`）需配置 Token；本地提取与清洗（`extract_pdf_pptx.py`、`extract_docx.py`、`extract_html.py`、`wash_html.py`）无需配置。
 
-1. 在 [MinerU API 管理页](https://mineru.net/apiManage/docs) 创建 Token
-2. 用 PowerShell 永久写入环境变量（一台电脑配置一次即可）：
-
-    ```powershell
-    [Environment]::SetEnvironmentVariable("MINERU_API_TOKEN", "你的token", "User")
-    ```
-
-3. 重开终端后生效；重启终端后，使用以下命令检查是否完成配置：
-
-    ```powershell
-    $env:MINERU_API_TOKEN
-    ```
+Token 由环境变量 `MINERU_API_TOKEN` 提供，脚本不读磁盘上的 Token 文件。创建 Token、用 PowerShell 写入环境变量、验证与常见报错的完整步骤见仓库根 `docs/mineru-接口配置教程.md`。
 
 ### 导出 PDF（需自行安装 MPE 扩展）
 
