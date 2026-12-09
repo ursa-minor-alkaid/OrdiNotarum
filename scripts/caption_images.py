@@ -110,6 +110,8 @@ DEFAULT_CONFIG: dict = {
         "dir": "ai/ordinotarum/caption",
         "cache": "caption_cache.jsonl",
         "report": "caption-report.txt",
+        "highlight": True,
+        "highlight_color": "#e6f4ea",
     },
 }
 
@@ -149,6 +151,8 @@ context_chars = 300    # 随图发送的前后文窗口长度（字符），0 �
 dir = "ai/ordinotarum/caption"   # 账本、报告、备份所在目录，相对当前工作目录，不存在会自动新建
 cache = "caption_cache.jsonl"    # 账本，断点续跑与防重复写回靠它
 report = "caption-report.txt"
+highlight = true                 # 写回时用 <mark> 包裹描述；false 为纯文本
+highlight_color = "#e6f4ea"      # <mark> 的底色，浅绿；留空则用浏览器默认黄色
 '''
 
 # 图片引用识别
@@ -157,6 +161,10 @@ SRC_RE = re.compile(r"""src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
 MD_IMG_RE = re.compile(r"""!\[[^\]]*\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+["'][^"']*["'])?\s*\)""")
 FENCE_RE = re.compile(r"^(```|~~~)")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+
+# 模型输出的 LaTeX 定界，写回前统一为美元定界
+INLINE_MATH_RE = re.compile(r"\\\((.+?)\\\)")
+DISPLAY_MATH_RE = re.compile(r"\\\[(.+?)\\\]")
 
 # 本地图片大小上限（base64 后约放大 1/3，留出接口余量）
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
@@ -597,8 +605,32 @@ def first_text_below(lines: list[str], line_idx: int) -> tuple[int | None, str |
     return None, None
 
 
+def render_caption(text: str, cfg: dict) -> str:
+    """按配置把描述渲染为写回文本：默认用带浅绿底色的 <mark> 包裹。"""
+    out = cfg["output"]
+    if not out.get("highlight", True):
+        return text
+    color = str(out.get("highlight_color") or "").strip()
+    style = f' style="background-color:{color}"' if color else ""
+    return f"<mark{style}>{text}</mark>"
+
+
+def caption_forms(caption: str, cfg: dict) -> tuple[str, str, str]:
+    """同一描述在当前配置下的三种形态：(当前写回形态, 切换高亮后的形态, 纯文本)。"""
+    plain = caption.strip()
+    current = render_caption(plain, cfg)
+    alt_cfg = copy.deepcopy(cfg)
+    alt_cfg["output"]["highlight"] = not cfg["output"].get("highlight", True)
+    return current, render_caption(plain, alt_cfg), plain
+
+
+def matches_caption(below_text: str | None, caption: str, cfg: dict) -> bool:
+    """图片下方的文本是否为本脚本写入（兼容高亮开关变化前后的形态）。"""
+    return below_text in caption_forms(caption, cfg)
+
+
 def classify(occ: Occurrence, note: dict, row: dict | None,
-             run_cache: dict, force: bool) -> None:
+             run_cache: dict, force: bool, cfg: dict) -> None:
     if occ.action in ("missing", "oversize"):
         return
     lines = note["lines"]
@@ -606,10 +638,17 @@ def classify(occ: Occurrence, note: dict, row: dict | None,
     usable = (row and row.get("fp") == occ.fp and row.get("image") == occ.image_key
               and row.get("caption"))
     if not force and usable:
-        if below_text == row["caption"].strip():
+        current, alt, plain = caption_forms(row["caption"], cfg)
+        if below_text == current:
             occ.action = "skip"
             occ.caption = row["caption"]
             occ.ledger_fix = not row.get("written")
+            return
+        if below_text in (alt, plain):
+            # 高亮开关变化：描述仍是本脚本写入的，按新配置重新渲染，不调 API
+            occ.action = "cache"
+            occ.caption = normalize_caption(row["caption"])
+            occ.replace_idx = below_idx
             return
         if row.get("written"):
             # 账本记录已写入但下方文本对不上：视为人工修改，保守跳过
@@ -618,16 +657,17 @@ def classify(occ: Occurrence, note: dict, row: dict | None,
             return
         # 上次运行中断（written=False）：用账本描述补写，不再调 API
         occ.action = "cache"
-        occ.caption = row["caption"]
+        occ.caption = normalize_caption(row["caption"])
         return
     # 指纹 / 图片变更但账本记录已写入、下方文本又对不上：视为人工修改，保守跳过
     if (not force and row and row.get("written") and row.get("caption")
-            and below_text != row["caption"].strip()):
+            and not matches_caption(below_text, row["caption"], cfg)):
         occ.action = "manual"
         occ.caption = row["caption"]
         return
     # 指纹变化或 --force：若旧描述仍在图片下方，原位替换
-    if row and row.get("written") and row.get("caption") and below_text == row["caption"].strip():
+    if row and row.get("written") and row.get("caption") \
+            and matches_caption(below_text, row["caption"], cfg):
         occ.replace_idx = below_idx
     if not force:
         cached = run_cache.get((occ.image_key, occ.fp))
@@ -638,18 +678,19 @@ def classify(occ: Occurrence, note: dict, row: dict | None,
     occ.action = "api"
 
 
-def apply_note(note: dict) -> int:
+def apply_note(note: dict, cfg: dict) -> int:
     """把描述插入 / 替换进笔记行列表（自底向上），返回改动处数。"""
     lines = note["lines"]
     targets = [o for o in note["occurrences"]
                if o.action in ("api", "cache") and o.caption and not o.error]
     targets.sort(key=lambda o: (o.line_idx, o.match_order), reverse=True)
     for occ in targets:
+        text = render_caption(occ.caption, cfg)
         if occ.replace_idx is not None:
-            lines[occ.replace_idx] = occ.caption
+            lines[occ.replace_idx] = text
             continue
         insert_idx = occ.line_idx + 1
-        block = ["", occ.caption]
+        block = ["", text]
         if insert_idx < len(lines) and lines[insert_idx].strip():
             block.append("")
         lines[insert_idx:insert_idx] = block
@@ -727,12 +768,23 @@ def build_messages(occ: Occurrence, system_prompt: str) -> list[dict]:
 
 
 def normalize_caption(text: str) -> str:
-    """压成单段：去空行，合并换行；中文之间的空格去掉。"""
+    """压成单段：去空行，合并换行；中文之间的空格去掉；公式定界统一为 $...$。"""
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     s = " ".join(lines)
     s = re.sub(r"(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])\s+"
                r"(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])", "", s)
-    return s.strip()
+    return normalize_math_delimiters(s.strip())
+
+
+def normalize_math_delimiters(text: str) -> str:
+    """把 \\(...\\) 与 \\[...\\] 改为 $...$ 与 $$...$$。
+
+    md2pdf.py 与 md2docx.py 只识别美元定界，模型常输出 LaTeX 括号定界，
+    写回前统一，避免导出时公式退化为原始文本。
+    """
+    text = INLINE_MATH_RE.sub(lambda m: "$" + m.group(1).strip() + "$", text)
+    text = DISPLAY_MATH_RE.sub(lambda m: "$$" + m.group(1).strip() + "$$", text)
+    return text
 
 
 async def call_model(client, cfg: dict, model: str, messages: list[dict]) -> tuple[str, int, int, str]:
@@ -910,7 +962,7 @@ def run(args) -> int:
     ledger, run_cache = load_ledger(ledger_path)
     for note in notes:
         for occ in note["occurrences"]:
-            classify(occ, note, ledger.get(ledger_key(occ)), run_cache, args.force)
+            classify(occ, note, ledger.get(ledger_key(occ)), run_cache, args.force, cfg)
 
     # 需要调 API 的按 (image_key, fp) 去重分组，保持出现顺序
     groups: dict[tuple, list[Occurrence]] = {}
@@ -959,7 +1011,7 @@ def run(args) -> int:
             fixes = [o for o in note["occurrences"] if o.action == "skip" and o.ledger_fix]
             if changed:
                 try:
-                    n = apply_note(note)
+                    n = apply_note(note, cfg)
                     backup = write_note(note, backup_dir, run_ts)
                 except OSError as e:
                     for o in changed:

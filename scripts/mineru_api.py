@@ -5,7 +5,7 @@ MinerU API 文字提取脚本（ordinotarum-extract 功能 · 云端备选）
 
 功能：
     调用 MinerU 精准解析 API（/api/v4），从 PDF/图片/DOC/PPT 等文件中提取
-    文字，生成 markdown 提取文件。适用于扫描件、复杂版式——即本地脚本
+    文字与图片，生成 markdown 提取文件。适用于扫描件、复杂版式——即本地脚本
     extract_pdf_pptx.py 提取失败或效果较差时的备选方案。
 
     支持的文件类型：pdf / doc / docx / ppt / pptx / 图片（png / jpg /
@@ -15,6 +15,9 @@ MinerU API 文字提取脚本（ordinotarum-extract 功能 · 云端备选）
     支持一次传入多个文件批量提取：多个文件路径（PDF、图片可混用）会自动
     分批提交（每批 ≤ 50 个，官方单批上限 200 个），每个文件各自生成
     {原文件名}-提取.md。
+
+    图片默认随提取稿落盘并改写正文引用（详见「输出」）；不需要图片时加
+    --no-images。
 
     提取文件是"原始素材"，后续按 references/ordinotarum-wash.md 的规则
     做整理（修错别字、去空格换行等）。
@@ -28,6 +31,7 @@ MinerU API 文字提取脚本（ordinotarum-extract 功能 · 云端备选）
     --model <name>       模型版本：pipeline / vlm（默认，推荐）/ MinerU-HTML
     --pages <范围>       只解析指定页码，如 "1-50"、"2,4-6"（超长/超页文档分批用）
     --no-ocr             关闭 OCR（默认开启；扫描件建议保持开启）
+    --no-images          不导出图片，正文只保留 MinerU 原始相对引用
     --save-json          额外保存 content_list.json 与 layout.json（默认不保存）
     --timeout <秒>       等待解析结果的超时时间，默认 900 秒
     --no-auto-install    缺少依赖库时不自动安装
@@ -50,7 +54,13 @@ Token 配置（日常只需配置一次环境变量；`--token` 仅用于临时�
         {原文件名}-提取-content_list.json   按页的内容列表（页码、类型、层级、bbox 等）
         {原文件名}-提取-layout.json          即 middle.json（页内块/行几何、字体、页眉页脚）
       不保存 model.json（模型原始推理结果，体积大且无整理价值）
-    - 不解压 images/：正文中的图片引用保持 MinerU 原始相对路径
+    - 默认导出图片：结果包 images/ 中正文实际引用的图片写入提取稿所在目录的
+      assets/images/{笔记序号}-figs/，SVG 写入 assets/svgs/{笔记序号}-svgs/，
+      文件名为 {笔记序号}-{序号}.{原扩展名}，正文引用同步改写为相对路径。
+      笔记序号取 {原文件名}-提取.md 第一个 "-" 之前的内容；序号按图片在正文中
+      首次出现的顺序连续编号，SVG 与位图共用一套序号，同一图片只存一份。
+      包内未被正文引用的图片不落盘，只在汇总中提示。
+    - 用户声明不插入图片时加 --no-images：不写出图片，正文引用保持原始相对路径
 
 退出码：
     0  全部提取成功
@@ -65,6 +75,7 @@ import io
 import json
 import os
 import pathlib
+import posixpath
 import subprocess
 import sys
 import time
@@ -103,6 +114,12 @@ DEFAULT_TIMEOUT = 900.0
 SUPPORTED_EXTS = {
     ".pdf", ".doc", ".docx", ".ppt", ".pptx",
     ".png", ".jpg", ".jpeg", ".jp2", ".webp", ".gif", ".bmp",
+}
+
+# 结果包中按图片处理、需要落盘的扩展名（svg 单独走 assets/svgs）
+IMAGE_EXTS = {
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp",
+    ".tif", ".tiff", ".avif", ".jp2", ".svg",
 }
 
 # 文件头注释：记录来源信息。HTML 注释不会被渲染，仅供追溯
@@ -369,12 +386,14 @@ def find_entry(names, predicate):
     return None
 
 
-def extract_markdown(zip_bytes, save_json=False):
+def extract_markdown(zip_bytes, save_json=False, with_images=True):
     """从结果压缩包中取出 full.md 正文，并尽量统计页数。
 
     save_json=True 时，同时取出 content_list.json 与 layout.json 的原始
-    字节，供后续写出旁证文件；默认不读取，保持只接收 Markdown。
-    返回 (正文, 页数, {文件标识: 字节})。
+    字节，供后续写出旁证文件；默认不读取。
+    with_images=True 时，一并取出压缩包内全部图片条目（含 svg），键为相对
+    full.md 的路径，与正文中的引用写法一致。
+    返回 (正文, 页数, {文件标识: 字节}, {图片引用路径: 字节})。
     """
     try:
         zf = zipfile.ZipFile(io.BytesIO(zip_bytes))
@@ -407,7 +426,23 @@ def extract_markdown(zip_bytes, save_json=False):
             if layout_name:
                 json_blobs["layout"] = zf.read(layout_name)
 
-        return text, count_pages(zf, names), json_blobs
+        image_blobs = collect_images(zf, names, md_name) if with_images else {}
+
+        return text, count_pages(zf, names), json_blobs, image_blobs
+
+
+def collect_images(zf, names, md_name):
+    """取出压缩包内的图片条目，键为相对 full.md 的路径（与正文引用一致）。"""
+    base = posixpath.dirname(md_name)
+    blobs = {}
+    for name in names:
+        if name.endswith("/"):
+            continue
+        if posixpath.splitext(name)[1].lower() not in IMAGE_EXTS:
+            continue
+        ref = name[len(base) + 1:] if base and name.startswith(base + "/") else name
+        blobs[ref] = zf.read(name)
+    return blobs
 
 
 def count_pages(zf, names):
@@ -481,6 +516,51 @@ def download_result(requests, zip_url):
         return resp.content
 
 
+def detect_prefix(out_path):
+    """笔记序号：提取稿文件名第一个 "-" 之前的内容。"""
+    return out_path.stem.split("-")[0] or out_path.stem
+
+
+def save_images(out_path, text, image_blobs):
+    """把结果包中的图片落盘，并把正文引用改写为相对提取稿的新路径。
+
+    目录与命名与 textura-nexus 的 imgformat 规范保持一致：
+      位图  {提取稿所在目录}/assets/images/{笔记序号}-figs/{笔记序号}-{序号}.{原扩展名}
+      SVG   {提取稿所在目录}/assets/svgs/{笔记序号}-svgs/{笔记序号}-{序号}.{原扩展名}
+    序号按图片在正文中首次出现的顺序连续编号，SVG 与位图共用同一套序号；
+    同一图片被多次引用时只落盘一份，所有引用指向同一路径。
+
+    返回 (改写后的正文, 已写出 [(相对路径, 文件名)], 未被正文引用的包内路径)。
+    """
+    prefix = detect_prefix(out_path)
+    assets = out_path.parent / "assets"
+    img_dir = assets / "images" / f"{prefix}-figs"
+    svg_dir = assets / "svgs" / f"{prefix}-svgs"
+
+    used = []
+    unused = []
+    for ref, data in image_blobs.items():
+        pos = text.find(ref)
+        if pos < 0:
+            unused.append(ref)
+            continue
+        used.append((pos, ref, data))
+    used.sort(key=lambda item: item[0])
+
+    saved = []
+    for index, (_pos, ref, data) in enumerate(used, start=1):
+        suffix = posixpath.splitext(ref)[1]
+        target_dir = svg_dir if suffix.lower() == ".svg" else img_dir
+        target_dir.mkdir(parents=True, exist_ok=True)
+        name = f"{prefix}-{index}{suffix}"
+        target = target_dir / name
+        target.write_bytes(data)
+        rel = target.relative_to(out_path.parent).as_posix()
+        text = text.replace(ref, rel)
+        saved.append((rel, name))
+    return text, saved, unused
+
+
 def write_extraction(path, model, text, json_blobs=None):
     """写出 {原文件名}-提取.md；有 JSON 时一并写出旁证文件。
 
@@ -506,10 +586,12 @@ def write_extraction(path, model, text, json_blobs=None):
 # 单批处理
 # ------------------------------------------------------------
 
-def process_batch(requests, token, items, model, ocr, timeout, page_ranges, save_json):
+def process_batch(requests, token, items, model, ocr, timeout, page_ranges,
+                  save_json, with_images):
     """处理一批文件：申请链接 → 上传 → 轮询 → 逐文件下载写出。
 
-    save_json=True 时额外写出 content_list.json 与 layout.json 旁证文件。
+    save_json=True 时额外写出 content_list.json 与 layout.json 旁证文件；
+    with_images=True 时把结果包中的图片落盘到 assets 并改写正文引用。
     返回各文件的退出码列表与成功计数（单个文件失败不中断其他文件）。
     """
     codes = []
@@ -544,17 +626,35 @@ def process_batch(requests, token, items, model, ocr, timeout, page_ranges, save
             continue
 
         try:
-            text, pages, json_blobs = extract_markdown(
-                download_result(requests, zip_url), save_json)
+            text, pages, json_blobs, image_blobs = extract_markdown(
+                download_result(requests, zip_url), save_json, with_images)
         except ExtractError as e:
             print(f"[失败] {e.message}")
             codes.append(e.code)
             continue
 
+        out = path.with_name(f"{path.stem}-提取.md")
+        img_saved, img_unused = [], []
+        if with_images and image_blobs:
+            try:
+                text, img_saved, img_unused = save_images(out, text, image_blobs)
+            except OSError as e:
+                print(f"[提醒] {path.name}：图片落盘失败（{e}），正文引用保持原始相对路径")
+
         out, json_files = write_extraction(path, model, text, json_blobs)
         page_info = f"，约 {pages} 页" if pages else ""
         json_info = "".join(f"，JSON：{f.name}" for f in json_files)
-        print(f"[成功] {path.name} → {out.name}（{len(text)} 字符{page_info}{json_info}）")
+        img_info = ""
+        if img_saved:
+            imgs = sum(1 for _rel, name in img_saved if not name.lower().endswith(".svg"))
+            svgs = len(img_saved) - imgs
+            img_info = f"，图片 {imgs}" + (f" / SVG {svgs}" if svgs else "")
+        print(f"[成功] {path.name} → {out.name}（{len(text)} 字符{page_info}{json_info}{img_info}）")
+
+        if with_images and not image_blobs and "images/" in text:
+            print(f"[提醒] {path.name}：正文含图片引用，但结果包中没有可落盘的图片文件")
+        if img_unused:
+            print(f"[提醒] {path.name}：结果包中有 {len(img_unused)} 个图片未被正文引用，未落盘")
 
         if save_json:
             missing = [label for key, label in
@@ -607,6 +707,10 @@ def main():
     save_json = "--save-json" in args
     args = [a for a in args if a != "--save-json"]
 
+    # 图片默认落盘；仅当用户声明不插入图片时才加 --no-images
+    with_images = "--no-images" not in args
+    args = [a for a in args if a != "--no-images"]
+
     try:
         token_arg = pop_option(args, "--token")
         model = pop_option(args, "--model") or DEFAULT_MODEL
@@ -643,13 +747,15 @@ def main():
         print(f"[说明] 仅解析页码范围：{page_ranges}")
     if save_json:
         print("[说明] 已启用 JSON 旁证输出：将额外保存 content_list.json 与 layout.json")
+    if not with_images:
+        print("[说明] 已跳过图片导出：正文引用保持 MinerU 原始相对路径")
 
     worst = 0  # 记录最严重的退出码；全部成功时保持 0
     for start in range(0, len(items), BATCH_SIZE):
         batch = items[start:start + BATCH_SIZE]
         try:
             codes = process_batch(requests, token, batch, model, ocr, timeout,
-                                  page_ranges, save_json)
+                                  page_ranges, save_json, with_images)
         except ExtractError as e:
             print(f"[失败] {e.message}")
             codes = [e.code] * len(batch)

@@ -34,3 +34,5 @@ context_chars = 300    # 随图发送的前后文窗口长度（字符），0 �
 dir = "ai/ordinotarum/caption"   # 账本、报告、备份所在目录，相对当前工作目录，不存在会自动新建
 cache = "caption_cache.jsonl"    # 账本，断点续跑与防重复写回靠它
 report = "caption-report.txt"
+highlight = true                 # 写回时用 <mark> 包裹描述；false 为纯文本
+highlight_color = "#e6f4ea"      # <mark> 的底色，浅绿；留空则用浏览器默认黄色

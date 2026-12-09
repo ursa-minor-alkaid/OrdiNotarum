@@ -63,6 +63,8 @@ python scripts/caption_images.py <笔记.md 或目录> [更多...] --config capt
 ## 写回规则
 
 - 描述为纯文本段落，插入图片行紧下方（空行分隔）；行内图片插入所在整行的下方
+- 默认用 `<mark style="background-color:#e6f4ea">` 包裹描述（浅绿高亮底），可用 `[output] highlight = false` 关闭、`highlight_color` 改色；`<mark>` 在 `md2docx.py` 中转为 Word 文字底色，在 `md2pdf.py` 中按内联 HTML 原样渲染
+- 公式定界在写回前统一为 `$...$`（`\(...\)` 转 `$...$`，`\[...\]` 转 `$$...$$`），保证 `md2pdf.py` / `md2docx.py` 能识别为公式
 - 只插入描述或原位替换本脚本先前生成的描述，不改动任何既有内容；课件原有图注（如斜体行）原样保留
 - 描述不带前缀、标题、署名或任何生成来源字样（默认提示词已约束，修改提示词时须保持）
 - 首次修改前备份原笔记到 `{output.dir}/backup/{名}-{时间戳}.md`；临时文件 + 原子替换写回；保留原文件 BOM 与换行风格（CRLF/LF）

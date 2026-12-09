@@ -2,7 +2,7 @@
 
 ## 功能定义
 
-将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取与 HTML 结构化清洗**：提取稿**不是最终笔记**，后续通过 `ordinotarum-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）或 `ordinotarum-add`（添加内容）功能将其转化为笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式，输出可直接作为正式笔记；自包含 HTML 幻灯片优先用 `wash_html.py` 按语义重建结构并把图片与 SVG 落盘，也可用 `extract_html.py` 只取逐页纯文本。MinerU 云端提取默认只接收 Markdown；JSON 版式信息为可选项，仅在用户显式要求时接收。
+将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取与 HTML 结构化清洗**：提取稿**不是最终笔记**，后续通过 `ordinotarum-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）或 `ordinotarum-add`（添加内容）功能将其转化为笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式，输出可直接作为正式笔记；自包含 HTML 幻灯片优先用 `wash_html.py` 按语义重建结构并把图片与 SVG 落盘，也可用 `extract_html.py` 只取逐页纯文本。MinerU 云端提取默认把结果包中正文引用的图片一并落盘并改写引用，仅当用户声明不插入图片时才加 `--no-images` 跳过；JSON 版式信息为可选项，仅在用户显式要求时接收。
 
 ---
 
@@ -13,13 +13,15 @@
    - `scripts/extract_docx.py`：本地 Python 脚本把 **Word（.docx）** 转换为 markdown（保留格式信息；详见下文「Word 提取」一节；已实现）
    - `scripts/wash_html.py`：本地 Python 脚本清洗**自包含 HTML 幻灯片**，按语义重建标题、列表、表格、代码块与图注，图片与内联 SVG 落盘（详见下文「HTML 清洗」一节；**HTML 幻灯片优先用此脚本**；已实现）
    - `scripts/extract_html.py`：本地 Python 脚本逐页提取 HTML 幻灯片的纯文本（详见下文「HTML 提取」一节；适合只需要文字、或清洗脚本还原效果不佳时；已实现）
-   - `scripts/mineru_api.py`：调用 MinerU 精准解析 API 提取（适用于扫描件、复杂版式；支持 PDF/PPT/DOC 及**图片**，且支持**一次上传多个文件批量提取**；已实现，需先配置 Token；默认仅输出 Markdown，JSON 需显式开启）
+   - `scripts/mineru_api.py`：调用 MinerU 精准解析 API 提取（适用于扫描件、复杂版式；支持 PDF/PPT/DOC 及**图片**，且支持**一次上传多个文件批量提取**；已实现，需先配置 Token；默认输出 Markdown 并把正文引用的图片落盘、改写引用，`--no-images` 关闭图片输出，JSON 需显式开启）
    - 默认先尝试本地脚本；失败或效果差时再改用 MinerU API（旧版 `.doc` 本地脚本不支持：请先用 Word 另存为 `.docx`，或改用 MinerU API）
 2. **运行脚本提取文字**，生成提取文件：
    - 输出位置：与源文件同一目录
    - 命名规则：`{原文件名}-提取.md`（或 .txt）；HTML 幻灯片经 `wash_html.py` 清洗时输出 `{原文件名}-整理.md`（详见下文）
-   - 可选 JSON 旁证：MinerU 默认不保存 JSON；仅当用户显式要求保留版式/结构信息时，调用时加 `--save-json`，额外生成 `{原文件名}-提取-content_list.json` 与 `{原文件名}-提取-layout.json`。图片暂不导出。
-3. **失败处理（必须遵守）**：
+   - 可选 JSON 旁证：MinerU 默认不保存 JSON；仅当用户显式要求保留版式/结构信息时，调用时加 `--save-json`，额外生成 `{原文件名}-提取-content_list.json` 与 `{原文件名}-提取-layout.json`
+   - 图片：MinerU 默认把正文引用的图片落盘到提取稿同目录的 `assets/images/{笔记序号}-figs/`（SVG 为 `assets/svgs/{笔记序号}-svgs/`），并把正文引用改写为相对路径；用户声明不插入图片时加 `--no-images`（详见下文「MinerU 图片输出」）
+3. **图片引用标准化（MinerU 提取必做）**：MinerU 把图片落盘后，读取 `textura-nexus` 技能的 `references/texturanexus-imgformat.md`，按其规则计算显示宽度，把提取稿中的图片引用统一为 `<img src="相对引用路径" width = {显示宽度}px>`。该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过（详见下文「提取后的图片引用标准化」）
+4. **失败处理（必须遵守）**：
    - 脚本无法运行、无法提取、或提取结果为空 → **必须如实告知用户**，说明具体原因
    - 如实告知用户，不要试图用其他方式替代提取
    - 不得编造、猜测或凭记忆补写文件内容
@@ -224,6 +226,7 @@ python mineru_api.py <文件路径> [更多文件路径...]
 | `--model <name>` | 模型版本：`vlm`（脚本默认，推荐）/ `pipeline` / `MinerU-HTML` |
 | `--pages <范围>` | 只解析指定页码，如 `1-200`、`2,4-6`；用于超长/超页文档分批解析 |
 | `--no-ocr` | 关闭 OCR（默认开启；扫描件建议保持开启） |
+| `--no-images` | 不导出图片，正文引用保持 MinerU 原始相对路径（默认导出并改写引用） |
 | `--save-json` | 额外保存 `content_list.json` 与 `layout.json` 旁证文件（默认关闭；仅用户显式要求版式信息时使用） |
 | `--timeout <秒>` | 等待解析结果的超时，默认 900 秒 |
 | `--no-auto-install` | 缺依赖库（requests）时不自动安装 |
@@ -247,9 +250,37 @@ python mineru_api.py 讲义.pdf --save-json
 约定：
 
 - 不保存 `model.json`：模型原始推理结果体积大，对整理没有直接价值
-- 不解压 `images/`：正文中的图片引用保持 MinerU 原始相对路径
 - JSON 只作旁证文件，不并入提取稿正文；整理时按需查阅，不整份读入上下文
 - 未显式要求时不得自行加 `--save-json`
+
+### 图片输出（默认开启）
+
+MinerU 结果压缩包中的 `images/` 默认解压落盘，正文引用同步改写；用户声明不插入图片时才加 `--no-images`。
+
+落盘规则（与 `textura-nexus` 的 imgformat 规范一致）：
+
+- 位图写入提取稿同目录的 `assets/images/{笔记序号}-figs/`，SVG 写入 `assets/svgs/{笔记序号}-svgs/`
+- 文件名为 `{笔记序号}-{序号}.{原扩展名}`，扩展名保持原样，不改大小写
+- 笔记序号取 `{原文件名}-提取.md` 第一个 `-` 之前的内容；文件名不含 `-` 时取完整文件名
+- 序号按图片在正文中首次出现的顺序从 1 连续编号，SVG 与位图共用一套序号
+- 同一图片被多次引用时只落盘一份，所有引用指向同一路径
+- 只落盘正文实际引用的图片；结果包中未被引用的图片不写出，脚本在汇总中提示数量
+- 正文引用改写为相对提取稿的相对路径，统一使用正斜杠 `/`；`--no-images` 时不改写，保持 MinerU 原始相对路径
+
+失败与边界：
+
+- 图片落盘失败（磁盘权限、路径异常等）不中断文字提取，正文引用保持原始相对路径，脚本打印提醒
+- 正文含图片引用但结果包中没有可落盘的图片文件时，脚本打印提醒，按实际结果汇报，不得声称图片已插入
+
+### 提取后的图片引用标准化（必做）
+
+图片落盘完成后，读取 `textura-nexus` 技能的 `references/texturanexus-imgformat.md`，按其规则对刚生成的提取稿执行一遍图片引用整理。显示宽度由该技能的 `scripts/img_size.py` 计算，在 `textura-nexus` 技能根目录执行：
+
+- 图片已在 `assets/images/{笔记序号}-figs/`、文件名已符合规则时，不再移动或重命名，按 imgformat 的宽度规则计算显示宽度，并统一为 `<img src="相对引用路径" width = {显示宽度}px>`
+- `width = ...px` 的空格写法逐字保留，不改写为 `width=...px`
+- 只替换图片引用本身，不动缩进、列表符号、表格结构与正文其他内容
+- 该规范文件无法读取、路径无法确定或标准化未能完成时，如实告知用户与具体原因，不得静默跳过，也不得声称已完成标准化
+- 未插入图片（`--no-images`）或提取稿中没有图片引用时，跳过本步骤并在汇报中说明
 
 ### 支持的文件类型与批量上传
 
@@ -284,7 +315,7 @@ python mineru_api.py 第一章.pdf 第二章.pdf 架构图.png
 
 - 输出同样为 `{原文件名}-提取.md`，但**正文中没有 `---` 分页线**：MinerU 只返回整篇 Markdown（取自结果压缩包的 `full.md`），不返回逐页文字；需要页码时显式加 `--save-json`，从 `content_list.json` 的 `page_idx` 获取
 - JSON 为可选输出：默认不接收任何 JSON；显式 `--save-json` 时保存 `content_list.json` 与 `layout.json`（不保存 `model.json`）
-- 图片不导出：结果包中的 `images/` 不解压，`full.md` 里的图片引用保持原始相对路径
+- 图片导出与本地脚本一致：默认把结果包中正文引用的图片写入 `assets` 并改写引用，`--no-images` 关闭；本地脚本 `extract_pdf_pptx.py` 与 `extract_html.py` 只记录图注文字，不落盘图片，`wash_html.py` 与 `extract_docx.py` 会把图片落盘
 - Word（`.docx`）提取优先用本地 `scripts/extract_docx.py`；旧版 `.doc`、扫描件或复杂版式的 Word 文档可改用 MinerU API
 - 内容为 MinerU 解析后的干净 Markdown（含公式 LaTeX、表格等）；后续用 `ordinotarum-wash` 整理时仍要检查有无缺页
 - 单文件大小上限 200 MB、页数上限 600 页（精准解析 API 官方限制）；多个文件会自动分批（每批 ≤ 50 个）上传解析
@@ -296,6 +327,6 @@ python mineru_api.py 第一章.pdf 第二章.pdf 架构图.png
 ## 注意事项
 
 1. **不删除原始提取文件**（`{原文件名}-提取.md`）：它是核对提取质量的依据；用户要求删除时才删除。HTML 清洗稿 `{原文件名}-整理.md` 与 `assets` 下已落盘的图片/SVG 同样不删除，用户要求时才删除
-2. **汇报义务**：完成后向用户汇报——提取方式、生成的文件、提取质量（是否完整、有无乱码或缺页）；启用 `--save-json` 时一并说明生成的 JSON 文件
+2. **汇报义务**：完成后向用户汇报：提取方式、生成的文件、提取质量（是否完整、有无乱码或缺页）；MinerU 提取时一并说明落盘的图片数量与 `assets` 目录、结果包中未被正文引用的图片数量、图片引用标准化是否完成（未完成时说明具体原因）；启用 `--save-json` 时一并说明生成的 JSON 文件
 3. **JSON 旁证文件为可选产物**：未显式要求时不生成；**已生成时也不并入提取稿正文**，整理时按需查阅，不整份读入上下文
 

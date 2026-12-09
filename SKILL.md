@@ -80,7 +80,9 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 - MinerU 支持的输入类型（PDF/PPT/DOC 及图片 png/jpg/jpeg/jp2/webp/gif/bmp；可直接上传图片做 OCR 提取文字）
 - MinerU 支持一次上传多个文件批量提取（PDF 与图片可混用，每批 ≤ 50 个、官方单批上限 200 个，各文件分别输出）
 - MinerU Token 配置（用 PowerShell 把 Token 写入用户环境变量 `MINERU_API_TOKEN`；脚本不读磁盘 Token 文件，未配置时会给出配置指引）
-- MinerU 的可选 JSON 输出（默认只取 Markdown；仅当用户显式要求保留版式/结构信息时才加 `--save-json`，额外保存 `content_list.json` 与 `layout.json` 旁证文件，不保存 `model.json`，不解压图片）
+- MinerU 的图片输出（默认把正文引用的图片落盘到提取稿同目录的 `assets/images/{笔记序号}-figs/`，SVG 写入 `assets/svgs/{笔记序号}-svgs/`，文件名为 `{笔记序号}-{序号}.{原扩展名}`，正文引用同步改写为相对路径；用户声明不插入图片时才加 `--no-images`）
+- MinerU 的可选 JSON 输出（默认不保存任何 JSON；仅当用户显式要求保留版式/结构信息时才加 `--save-json`，额外保存 `content_list.json` 与 `layout.json` 旁证文件，不保存 `model.json`）
+- 提取后的图片引用标准化（MinerU 图片落盘后，读取 `textura-nexus` 技能的 `references/texturanexus-imgformat.md`，按其规则对刚生成的提取稿执行一遍图片引用整理，计算显示宽度并统一为 `<img src="相对路径" width = {显示宽度}px>`；该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过）
 - 提取失败处理（无法提取或结果为空时必须如实告知，不得编造）
 - 提取文件命名规则（`{原文件名}-提取.md`）与不删除原始提取文件等注意事项
 
@@ -102,7 +104,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 请查阅 `references/ordinotarum-caption.md`，其中详细定义了：
 
-- 配文脚本（`scripts/caption_images.py`：扫描 `<img src>` 与 `![alt](src)` 两种语法，批量调用 OpenAI 兼容视觉接口生成 2~3 句描述，写回图片行紧下方；只插入描述，不改动既有内容）
+- 配文脚本（`scripts/caption_images.py`：扫描 `<img src>` 与 `![alt](src)` 两种语法，批量调用 OpenAI 兼容视觉接口生成 2~3 句描述，写回图片行紧下方；只插入描述，不改动既有内容；默认用浅绿底 `<mark>` 包裹，公式定界统一为 `$...$`）
 - TOML 配置（`--init-config` 生成模板，见 `assets/caption.example.toml`；`[api]` base_url 与密钥环境变量、`[model]` 视觉模型、`[prompt]` system 系统提示词可直接修改、`[run]` 并发与上下文窗口、`[output]` 账本/报告/备份目录）
 - 建议流程（先 `--dry-run` 核对扫描结果，再 `--limit 2` 试跑检查质量，最后全量；密钥只读环境变量不落盘）
 - 去重与上下文（按图片内容哈希去重，同图只调一次 API；随图发送最近标题链与前后文窗口）
