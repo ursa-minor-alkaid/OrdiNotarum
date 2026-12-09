@@ -19,6 +19,8 @@ mineru_token.txt
 # 编辑器与系统文件
 .vscode/
 .idea/
+.trae/
+.codebuddy/
 .DS_Store
 Thumbs.db
 desktop.ini
