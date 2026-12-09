@@ -15,15 +15,17 @@ caption_images.py —— 图片配文（ordinotarum-caption 功能）
     - 首次修改前备份原笔记；临时文件 + 原子替换写回
 
 用法：
-    python caption_images.py --init-config caption.toml
-    python caption_images.py <笔记.md 或目录> [...] --config caption.toml
-    python caption_images.py <笔记.md> --config caption.toml --dry-run
-    python caption_images.py <笔记.md> --config caption.toml --limit 5
-    python caption_images.py <笔记.md> --config caption.toml --force
+    <project_root> 指当前 IDE 打开的文件夹（项目根目录），优先取 IDE 提供的工作区环境变量，缺省用当前工作目录。
+    python caption_images.py --init-config
+        # 默认生成 <project_root>/ai/ordi/caption.toml
+    python caption_images.py <笔记.md 或目录> [...] --config "<project_root>/ai/ordi/caption.toml"
+    python caption_images.py <笔记.md> --config "<project_root>/ai/ordi/caption.toml" --dry-run
+    python caption_images.py <笔记.md> --config "<project_root>/ai/ordi/caption.toml" --limit 5
+    python caption_images.py <笔记.md> --config "<project_root>/ai/ordi/caption.toml" --force
 
 选项：
-    --config <路径>       TOML 配置文件（缺省用内建默认值）
-    --init-config [路径]  生成配置模板后退出（默认 caption.toml，不覆盖已有文件）
+    --config <路径>       TOML 配置路径（省略时读取 <project_root>/ai/ordi/caption.toml，不存在则用内建默认值）
+    --init-config [路径]  生成配置模板后退出（默认 <project_root>/ai/ordi/caption.toml，不覆盖已有文件）
     --dry-run             只扫描与分类，输出预览报告；不调 API、不写笔记、不需要密钥
     --limit <N>           本次最多调用 API 的图片数（0 为不限），其余留待下次运行
     --force               忽略账本跳过逻辑，全部重新生成；旧描述原位替换
@@ -80,6 +82,42 @@ except ModuleNotFoundError:
 # ------------------------------------------------------------
 # 常量与默认配置
 # ------------------------------------------------------------
+
+PROJECT_ROOT_ENV_VARS = (
+    "AI_PROJECT_ROOT",           # 通用手动覆盖，适配未列出的 Agent/IDE
+    "CODEBUDDY_PROJECT_DIR",     # CodeBuddy
+    "CLAUDE_PROJECT_DIR",        # Claude Code
+    "CURSOR_CWD",                # Cursor
+    "GEMINI_PROJECT_DIR",        # Gemini CLI
+    "VSCODE_CWD",                # VS Code / Copilot / Windsurf 等 VS Code 系
+    "IDEA_INITIAL_DIRECTORY",    # JetBrains / JetBrains Copilot
+    "OPENCODE_PROJECT_DIR",      # OpenCode
+    "QWEN_PROJECT_DIR",          # Qwen Code
+    "TRAE_PROJECT_DIR",          # Trae
+    "TRAESOLO_WORKSPACE",        # Trae Solo
+    "PI_WORKSPACE_DIR",          # Pi
+    "PI_PROJECT_DIR",            # Pi
+    "WORKSPACE_FOLDER_PATHS",    # Cursor / VS Code MCP，多工作区取第一个
+)
+
+
+def detect_project_root() -> Path:
+    for name in PROJECT_ROOT_ENV_VARS:
+        raw = str(os.environ.get(name) or "").strip().strip("\"'")
+        if not raw:
+            continue
+        if name == "WORKSPACE_FOLDER_PATHS":
+            raw = raw.split(",", 1)[0].strip().strip("\"'")
+        if not raw:
+            continue
+        candidate = Path(raw).expanduser()
+        if candidate.is_dir():
+            return candidate.resolve()
+    return Path.cwd().resolve()
+
+
+PROJECT_ROOT = detect_project_root()
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "ai" / "ordi" / "caption.toml"
 
 DEFAULT_CONFIG: dict = {
     "api": {
@@ -267,14 +305,15 @@ def deep_merge(base: dict, extra: dict) -> dict:
 
 
 def load_config(path: str | None) -> dict:
+    explicit = bool(path)
+    p = Path(path) if explicit else DEFAULT_CONFIG_PATH
+    if not p.is_file():
+        if explicit:
+            raise CaptionError(4, f"配置文件不存在：{p}（可用 --init-config 生成模板）")
+        return copy.deepcopy(DEFAULT_CONFIG)
     if tomllib is None:
         raise CaptionError(3, "读取 TOML 配置需要 Python 3.11+（tomllib），"
                               f"当前解释器：{sys.executable}")
-    if not path:
-        return copy.deepcopy(DEFAULT_CONFIG)
-    p = Path(path)
-    if not p.is_file():
-        raise CaptionError(4, f"配置文件不存在：{p}（可用 --init-config 生成模板）")
     try:
         user_cfg = tomllib.loads(p.read_text(encoding="utf-8"))
     except Exception as e:
@@ -1058,9 +1097,9 @@ def main() -> int:
         description="为 markdown 笔记中的图片批量生成描述并写回（OpenAI 兼容视觉接口）")
     parser.add_argument("inputs", nargs="*",
                         help="笔记 .md 文件或目录（目录处理其下全部 .md，不递归）")
-    parser.add_argument("--config", help="TOML 配置文件路径")
-    parser.add_argument("--init-config", nargs="?", const="caption.toml", metavar="路径",
-                        help="生成配置模板后退出（默认 caption.toml，不覆盖已有文件）")
+    parser.add_argument("--config", help="TOML 配置路径（省略时读取 <project_root>/ai/ordi/caption.toml，不存在则用内建默认值）")
+    parser.add_argument("--init-config", nargs="?", const=str(DEFAULT_CONFIG_PATH), metavar="路径",
+                        help=f"生成配置模板后退出（默认 {DEFAULT_CONFIG_PATH}，不覆盖已有文件）")
     parser.add_argument("--dry-run", action="store_true",
                         help="只扫描与分类，输出预览报告；不调 API、不写笔记")
     parser.add_argument("--limit", type=int, default=0,

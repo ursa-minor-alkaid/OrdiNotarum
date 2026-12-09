@@ -7,6 +7,17 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 这个技能帮助用户处理各类笔记相关的事项，包括整理、添加、规范化和格式化
 
+## 路径默认值
+
+| 占位 | 含义 |
+|---|---|
+| `<project_root>` | 当前 IDE 打开的文件夹（项目根目录）；优先读取常见 Agent/AI IDE 注入的工作区变量，取不到时用当前工作目录；不要按 `skills/ordinotarum` 的位置推导 |
+| `<run>` | 本技能的运行目录，默认 `<project_root>/ai/ordi`；用户明确声明时以用户为准 |
+
+除非用户明确声明别的路径，否则直接使用上述默认值，不要因缺省而询问。`<run>` 不存在时自动创建。由本技能生成的 TOML（当前为 caption 的 `caption.toml`）放在 `<run>/caption.toml`；后续调用不传 `--config` 时会自动读取该文件，文件不存在才使用内建默认值。已存在的配置不覆盖。这样同一脚本在不同项目下运行时，会各自读取本项目的 `<run>/caption.toml`，实现一个项目一份配置。
+
+`<project_root>` 的识别顺序为：`AI_PROJECT_ROOT`、`CODEBUDDY_PROJECT_DIR`、`CLAUDE_PROJECT_DIR`、`CURSOR_CWD`、`GEMINI_PROJECT_DIR`、`VSCODE_CWD`、`IDEA_INITIAL_DIRECTORY`、`OPENCODE_PROJECT_DIR`、`QWEN_PROJECT_DIR`、`TRAE_PROJECT_DIR`、`TRAESOLO_WORKSPACE`、`PI_WORKSPACE_DIR`、`PI_PROJECT_DIR`、`WORKSPACE_FOLDER_PATHS`，最后回退当前工作目录。`WORKSPACE_FOLDER_PATHS` 有多个路径时取第一个。
+
 ## 触发条件/使用场景
 
 当用户需要：
@@ -105,7 +116,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 请查阅 `references/ordinotarum-caption.md`，其中详细定义了：
 
 - 配文脚本（`scripts/caption_images.py`：扫描 `<img src>` 与 `![alt](src)` 两种语法，批量调用 OpenAI 兼容视觉接口生成 2~3 句描述，写回图片行紧下方；只插入描述，不改动既有内容；默认用浅绿底 `<mark>` 包裹，公式定界统一为 `$...$`）
-- TOML 配置（`--init-config` 生成模板，见 `assets/caption.example.toml`；`[api]` base_url 与密钥环境变量、`[model]` 视觉模型、`[prompt]` system 系统提示词可直接修改、`[run]` 并发与上下文窗口、`[output]` 账本/报告/备份目录）
+- TOML 配置（`--init-config "<run>/caption.toml"` 生成模板，见 `assets/caption.example.toml`；`[api]` base_url 与密钥环境变量、`[model]` 视觉模型、`[prompt]` system 系统提示词可直接修改、`[run]` 并发与上下文窗口、`[output]` 账本/报告/备份目录）
 - 建议流程（先 `--dry-run` 核对扫描结果，再 `--limit 2` 试跑检查质量，最后全量；密钥只读环境变量不落盘）
 - 去重与上下文（按图片内容哈希去重，同图只调一次 API；随图发送最近标题链与前后文窗口）
 - 幂等与账本（jsonl 账本断点续跑；重跑跳过已写描述；图片/提示词变更原位替换；人工修改保护；修改前自动备份、原子写回、保留 BOM 与换行风格）

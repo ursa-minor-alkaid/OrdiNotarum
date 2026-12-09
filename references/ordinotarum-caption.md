@@ -9,11 +9,21 @@
 ## 调用脚本
 
 ```bash
-python scripts/caption_images.py --init-config caption.toml
-python scripts/caption_images.py <笔记.md 或目录> [更多...] --config caption.toml
+# 首次生成项目配置
+python scripts/caption_images.py --init-config "<run>/caption.toml"
+
+# 之后直接运行，自动读取 <run>/caption.toml
+python scripts/caption_images.py <笔记.md 或目录> [更多...]
+
+# 也可显式指定其他配置
+python scripts/caption_images.py <笔记.md 或目录> [更多...] --config "其他配置.toml"
 ```
 
-- 首次运行用 `--init-config` 生成配置模板（默认 `caption.toml`，不覆盖已有文件），修改 `[api]`、`[model]`、`[prompt]` 后使用
+- `<project_root>` 为当前 IDE 打开的文件夹（项目根目录），不要按脚本位置推导；`<run>` 默认为 `<project_root>/ai/ordi`，不存在时自动创建
+- 用户明确声明路径时以用户声明为准
+- 首次运行用 `--init-config "<run>/caption.toml"` 生成配置模板（不覆盖已有文件），修改 `[api]`、`[model]`、`[prompt]` 后使用
+- 不传 `--config` 时按以下顺序读取：显式 `--config` → `<run>/caption.toml` → 内建默认值
+- 项目根识别变量按优先级：`AI_PROJECT_ROOT`、`CODEBUDDY_PROJECT_DIR`、`CLAUDE_PROJECT_DIR`、`CURSOR_CWD`、`GEMINI_PROJECT_DIR`、`VSCODE_CWD`、`IDEA_INITIAL_DIRECTORY`、`OPENCODE_PROJECT_DIR`、`QWEN_PROJECT_DIR`、`TRAE_PROJECT_DIR`、`TRAESOLO_WORKSPACE`、`PI_WORKSPACE_DIR`、`PI_PROJECT_DIR`、`WORKSPACE_FOLDER_PATHS`；都取不到时用当前工作目录
 - 目录输入处理其下所有 `.md`（不递归）；单个图片失败不中断其他图片
 - 建议流程：先 `--dry-run` 核对扫描结果（引用数、缺失文件），再 `--limit 2` 试跑两张检查描述质量，最后全量运行
 - 图片配文统一走脚本批量处理，主 agent 不逐张手工写描述
@@ -22,8 +32,8 @@ python scripts/caption_images.py <笔记.md 或目录> [更多...] --config capt
 
 | 选项 | 说明 |
 |---|---|
-| `--config <路径>` | TOML 配置文件（缺省用内建默认值） |
-| `--init-config [路径]` | 生成配置模板后退出 |
+| `--config <路径>` | TOML 配置路径；省略时读取 `<run>/caption.toml`，不存在则用内建默认值 |
+| `--init-config [路径]` | 生成配置模板后退出（默认 `<run>/caption.toml`） |
 | `--dry-run` | 只扫描与分类，输出预览报告；不调 API、不写笔记、不需要密钥 |
 | `--limit <N>` | 本次最多调用 API 的图片数（0 为不限），其余延后，下次运行自动续跑 |
 | `--force` | 忽略账本跳过逻辑，全部重新生成；旧描述原位替换 |
