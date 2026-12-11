@@ -2,7 +2,7 @@
 
 ## 功能定义
 
-将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取**：提取稿**不是最终笔记**，后续通过 `ordinotarum-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）或 `ordinotarum-add`（添加内容）功能将其转化为笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式；HTML 幻灯片由 `extract_html.py` 逐页提取文字并把图片与内联 SVG 落盘；PDF/PPT 由 `extract_pdf_pptx.py` 提取文字与内嵌图片。MinerU 云端提取默认把结果包中正文引用的图片一并落盘并改写引用，仅当用户声明不插入图片时才加 `--no-images` 跳过；JSON 版式信息为可选项，仅在用户显式要求时接收。
+将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取**：提取稿**不是最终笔记**，后续通过 `ordinotarum-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）将其转化为笔记，或通过 `novumvolume-add`（添加内容）归入已有母笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式；HTML 幻灯片由 `extract_html.py` 逐页提取文字并把图片与内联 SVG 落盘；PDF/PPT 由 `extract_pdf_pptx.py` 提取文字与内嵌图片。MinerU 云端提取默认把结果包中正文引用的图片一并落盘并改写引用，仅当用户声明不插入图片时才加 `--no-images` 跳过；JSON 版式信息为可选项，仅在用户显式要求时接收。
 
 所有提取方式共用同一套图片规则：图片落盘到 `assets/images/{笔记序号}-figs/`（SVG 为 `assets/svgs/{笔记序号}-svgs/`），正文写 `![](相对路径)`；提取完成后按 `texturanexus` 技能的 imgformat 规范计算宽度并统一改写为 `<img src="..." width = {显示宽度}px>`。
 

@@ -11,6 +11,7 @@
 - [x] organize 这个子功能独立出去 `2026年10月19日：已完成，独立为 TexturaNexus 技能（textura-nexus）`
 - [ ] 考虑增加一个从很大的pdf中读取单页pdf的功能
 - [x] 新增 caption 模块：批量调视觉 API 为笔记图片生成描述并写回 `2026年12月8日：已完成；caption_images.py + TOML 配置（系统提示词可编辑）+ jsonl 账本幂等续跑`
+- [x] 将 add 与 caption 迁出本技能 `2026年12月11日：已完成；两者连同测试迁移至 NovumVolume，caption 更名为 depict，本技能不再保留相关脚本、规范或配置模板`
 
 
 

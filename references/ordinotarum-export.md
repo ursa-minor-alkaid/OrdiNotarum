@@ -208,5 +208,5 @@ python scripts/md2docx.py 第一章.md 第二章.md
 
 1. **不修改源笔记**：PDF 导出的临时 HTML 与浏览器 profile 放在系统临时目录用后即删；Word 导出只新建 .docx 文件
 2. PDF 需要修改版式时，优先用 `--compact`、`--theme`、`--paper`、`--margin` 选项，不要改脚本
-3. 导出属于工作流末端动作，通常在笔记整理完成后进行，不打断 `wash` / `standardize` / `add` 等链路
+3. 导出属于工作流末端动作，通常在笔记整理完成后进行，不打断 `wash` / `standardize` / `novumvolume-add` 等链路
 4. **汇报义务**：完成后向用户汇报导出格式与范围（哪些文件、输出到哪个目录）、所用版式档位（普通 / 紧凑）、成功与失败数量、整页缩放的文件与实际字号，以及失败原因与未渲染内容（tikz / mermaid / 缺失图片）
