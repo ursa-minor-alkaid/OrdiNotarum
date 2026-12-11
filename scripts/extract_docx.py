@@ -20,7 +20,9 @@ Word（.docx）→ Markdown 转换脚本（ordinotarum-extract 功能 · Word �
     - 表格 → pipe 表格；合并单元格自动去重；全空表格跳过并提示
     - 超链接 → [文本](网址)（网址含空格时用 <网址> 形式）
     - 软回车（w:br / w:cr）→ <br>
-    - 内嵌图片 → 导出到输出目录 assets/ 子文件夹，正文以相对路径引用
+    - 内嵌图片 → 写入输出目录 assets/images/{笔记序号}-figs/（SVG 为
+      assets/svgs/{笔记序号}-svgs/），文件名为 {笔记序号}-{序号}.{原扩展名}，
+      正文以相对路径引用；同一图片只落一份
     - 引用样式（Quote / Intense Quote / 引用）→ > 引用块（相邻引用段合并）
     - 生成信息行（第二段，本项目约定）→ 整行斜体；--no-meta-italic 可关闭
 
@@ -62,10 +64,12 @@ Word（.docx）→ Markdown 转换脚本（ordinotarum-extract 功能 · Word �
 """
 
 import argparse
-import glob
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import img_assets  # noqa: E402
 
 # python-docx 延迟加载：缺库时先自动安装再导入（见 load_docx_api）
 try:
@@ -182,13 +186,10 @@ def load_docx_api():
 class DocxConverter:
     """单个 docx 文档的转换器（每个文件实例化一次）。"""
 
-    def __init__(self, opts, doc, stem, out_dir):
+    def __init__(self, opts, doc, sink=None):
         self.opts = opts
         self.doc = doc
-        self.stem = stem                      # 输出 md 主名（图片文件名前缀）
-        self.out_dir = Path(out_dir)
-        self.img_dir = self.out_dir / "assets"
-        self.img_seq = 0
+        self.sink = sink                      # 图片落盘器（None 表示不导出）
         self.has_title = False
         self.numbering = self._load_numbering()
         self.num_counters = {}                # numId -> {ilvl: 当前计数}
@@ -367,15 +368,31 @@ class DocxConverter:
             self.stats["highlight_runs"] += 1
         return (bold, italic, strike, underline, annotation, highlight)
 
+    @staticmethod
+    def _svg_part(run, blip):
+        """取 a:blip 内 asvg:svgBlip 指向的 SVG 原件；没有则返回 None。"""
+        for el in blip.iter():
+            tag = el.tag
+            if not isinstance(tag, str) or not tag.endswith("svgBlip"):
+                continue
+            rid = el.get(qn("r:embed"))
+            if not rid:
+                continue
+            try:
+                return run.part.rels[rid].target_part
+            except Exception:
+                return None
+        return None
+
     def run_images(self, run):
         """该 run 内的内嵌图片 → markdown 片段列表（同时保存图片文件）。"""
         out = []
         blips = run._element.findall(".//" + qn("a:blip"))
         if not blips:
             return out
-        if self.opts.no_images:
+        if self.opts.no_images or self.sink is None:
             self.stats["images"] += len(blips)
-            out.append("<!-- 图片未提取 -->")
+            out.extend(["<!-- 图片未提取 -->"] * len(blips))
             return out
         for blip in blips:
             rid = blip.get(qn("r:embed"))
@@ -388,25 +405,28 @@ class DocxConverter:
                 continue
             if rel.is_external:
                 self.stats["images"] += 1
-                out.append(f"![图]({rel.target_ref})")
+                out.append(f"![]({rel.target_ref})")
                 continue
             if not rid:
                 continue
+            svg_part = self._svg_part(run, blip)
+            rel_path = None
             try:
-                part = rel.target_part
-                blob = part.blob
-                ext = Path(str(part.partname)).suffix or ".png"
+                if svg_part is not None:
+                    key = f"docx:{svg_part.partname}"
+                    rel_path, _ = self.sink.save(key, data=svg_part.blob, ext=".svg")
+                else:
+                    part = rel.target_part
+                    key = f"docx:{part.partname}"
+                    ext = Path(str(part.partname)).suffix or ".png"
+                    rel_path, _ = self.sink.save(key, data=part.blob, ext=ext)
             except Exception:
-                continue
-            self.img_seq += 1
-            name = f"{self.stem}-img{self.img_seq}{ext}"
-            self.img_dir.mkdir(parents=True, exist_ok=True)
-            (self.img_dir / name).write_bytes(blob)
-            rel_path = f"assets/{name}"
-            if " " in rel_path:
-                rel_path = f"<{rel_path}>"
+                rel_path = None
             self.stats["images"] += 1
-            out.append(f"![图{self.img_seq}]({rel_path})")
+            if not rel_path:
+                out.append("<!-- 图片未提取：格式不支持或写入失败 -->")
+                continue
+            out.append(f"![](<{rel_path}>)" if " " in rel_path else f"![]({rel_path})")
         return out
 
     @staticmethod
@@ -638,16 +658,9 @@ def convert_file(src, opts):
 
     load_docx_api()
     doc = Document(str(src))
-    stem, out_dir, out_md = output_paths(src, opts)
-    conv = DocxConverter(opts, doc, stem, out_dir)
-
-    # 清理上次运行可能残留的同前缀图片文件，避免重复运行时累积
-    if not opts.no_images and conv.img_dir.is_dir():
-        for old in conv.img_dir.glob(glob.escape(stem) + "-img*"):
-            try:
-                old.unlink()
-            except OSError:
-                pass
+    _stem, out_dir, out_md = output_paths(src, opts)
+    sink = None if opts.no_images else img_assets.ImageSink(out_md)
+    conv = DocxConverter(opts, doc, sink)
 
     blocks = []
     para_index = 0
@@ -678,7 +691,9 @@ def convert_file(src, opts):
     if s["highlight_runs"]:
         notes.append(f"荧光高亮 {s['highlight_runs']} 处")
     if s["images"]:
-        notes.append(f"图片 {s['images']} 张")
+        notes.append(f"图片引用 {s['images']} 处")
+    if conv.sink is not None and (conv.sink.saved or conv.sink.skipped or conv.sink.failed):
+        notes.append(conv.sink.summary())
     if s["hyperlinks"]:
         notes.append(f"超链接 {s['hyperlinks']} 个")
     if s["quotes"]:

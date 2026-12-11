@@ -84,6 +84,9 @@ import zipfile
 from datetime import datetime
 from urllib.parse import urljoin, urlsplit
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import img_assets  # noqa: E402
+
 # ------------------------------------------------------------
 # 常量
 # ------------------------------------------------------------
@@ -516,26 +519,19 @@ def download_result(requests, zip_url):
         return resp.content
 
 
-def detect_prefix(out_path):
-    """笔记序号：提取稿文件名第一个 "-" 之前的内容。"""
-    return out_path.stem.split("-")[0] or out_path.stem
-
-
 def save_images(out_path, text, image_blobs):
     """把结果包中的图片落盘，并把正文引用改写为相对提取稿的新路径。
 
-    目录与命名与 textura-nexus 的 imgformat 规范保持一致：
+    目录与命名由 img_assets.ImageSink 统一处理，与 texturanexus 的
+    imgformat 规范保持一致：
       位图  {提取稿所在目录}/assets/images/{笔记序号}-figs/{笔记序号}-{序号}.{原扩展名}
       SVG   {提取稿所在目录}/assets/svgs/{笔记序号}-svgs/{笔记序号}-{序号}.{原扩展名}
     序号按图片在正文中首次出现的顺序连续编号，SVG 与位图共用同一套序号；
     同一图片被多次引用时只落盘一份，所有引用指向同一路径。
 
-    返回 (改写后的正文, 已写出 [(相对路径, 文件名)], 未被正文引用的包内路径)。
+    返回 (改写后的正文, 已写出的相对路径列表, 未被正文引用的包内路径, ImageSink)。
     """
-    prefix = detect_prefix(out_path)
-    assets = out_path.parent / "assets"
-    img_dir = assets / "images" / f"{prefix}-figs"
-    svg_dir = assets / "svgs" / f"{prefix}-svgs"
+    sink = img_assets.ImageSink(out_path)
 
     used = []
     unused = []
@@ -547,18 +543,12 @@ def save_images(out_path, text, image_blobs):
         used.append((pos, ref, data))
     used.sort(key=lambda item: item[0])
 
-    saved = []
-    for index, (_pos, ref, data) in enumerate(used, start=1):
-        suffix = posixpath.splitext(ref)[1]
-        target_dir = svg_dir if suffix.lower() == ".svg" else img_dir
-        target_dir.mkdir(parents=True, exist_ok=True)
-        name = f"{prefix}-{index}{suffix}"
-        target = target_dir / name
-        target.write_bytes(data)
-        rel = target.relative_to(out_path.parent).as_posix()
-        text = text.replace(ref, rel)
-        saved.append((rel, name))
-    return text, saved, unused
+    for _pos, ref, data in used:
+        ext = posixpath.splitext(ref)[1]
+        rel, _is_new = sink.save(ref, data=data, ext=ext)
+        if rel:
+            text = text.replace(ref, rel)
+    return text, sink.saved, unused, sink
 
 
 def write_extraction(path, model, text, json_blobs=None):
@@ -634,10 +624,10 @@ def process_batch(requests, token, items, model, ocr, timeout, page_ranges,
             continue
 
         out = path.with_name(f"{path.stem}-提取.md")
-        img_saved, img_unused = [], []
+        img_unused, sink = [], None
         if with_images and image_blobs:
             try:
-                text, img_saved, img_unused = save_images(out, text, image_blobs)
+                text, _img_saved, img_unused, sink = save_images(out, text, image_blobs)
             except OSError as e:
                 print(f"[提醒] {path.name}：图片落盘失败（{e}），正文引用保持原始相对路径")
 
@@ -645,9 +635,8 @@ def process_batch(requests, token, items, model, ocr, timeout, page_ranges,
         page_info = f"，约 {pages} 页" if pages else ""
         json_info = "".join(f"，JSON：{f.name}" for f in json_files)
         img_info = ""
-        if img_saved:
-            imgs = sum(1 for _rel, name in img_saved if not name.lower().endswith(".svg"))
-            svgs = len(img_saved) - imgs
+        if sink is not None and sink.saved:
+            imgs, svgs = sink.counts()
             img_info = f"，图片 {imgs}" + (f" / SVG {svgs}" if svgs else "")
         print(f"[成功] {path.name} → {out.name}（{len(text)} 字符{page_info}{json_info}{img_info}）")
 

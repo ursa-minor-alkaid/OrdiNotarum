@@ -2,7 +2,7 @@
 
 ## 功能定义
 
-为笔记中的图片批量生成简洁描述（默认 2~3 句），写回图片链接的紧下方。适用于提取出的课件笔记中"图片没有配文"的情况：`extract_docx.py` / `wash_html.py` 落盘的本地图片、自带 assets 图片目录的课程笔记等。脚本调用 OpenAI 兼容视觉接口，系统提示词在 TOML 配置中可直接修改。本功能**只插入图片描述，不改动笔记任何其他内容**；笔记正文的整理仍走 `ordinotarum-wash` / `ordinotarum-standardize`。
+为笔记中的图片批量生成简洁描述（默认 2~3 句），写回图片链接的紧下方。适用于提取出的课件笔记中"图片没有配文"的情况：`extract_docx.py` / `extract_html.py` 落盘的本地图片、自带 assets 图片目录的课程笔记等。脚本调用 OpenAI 兼容视觉接口，系统提示词在 TOML 配置中可直接修改。本功能**只插入图片描述，不改动笔记任何其他内容**；笔记正文的整理仍走 `ordinotarum-wash` / `ordinotarum-standardize`。
 
 ---
 

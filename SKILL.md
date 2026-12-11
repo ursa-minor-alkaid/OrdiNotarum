@@ -36,7 +36,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 本 Skill 包含六个核心功能模块，分别定义在 `references/` 目录下的独立文件中。请根据用户的具体需求，查阅对应文件并按其规范执行。
 
-文件夹结构与文件归类的整理已独立为 `textura-nexus` 技能，本 Skill 不再涉及；遇到此类请求时改用该技能。
+文件夹结构与文件归类的整理已独立为 `texturanexus` 技能，本 Skill 不再涉及；遇到此类请求时改用该技能。
 
 笔记的补充完善与逻辑调整暂未提供，本 Skill 不处理此类请求；遇到时先向用户说明。
 
@@ -46,9 +46,9 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 请查阅 `references/ordinotarum-wash.md`，其中详细定义了：
 
-- 输入来源说明（OCR 识别结果 / 录音转文字内容 / Word 提取稿 / HTML 清洗稿与提取稿，各自的典型错误类型与预处理情况）
+- 输入来源说明（OCR 识别结果 / 录音转文字内容 / Word 提取稿 / HTML 提取稿，各自的典型错误类型与预处理情况）
 - 处理流程与规模判定（物理行数 ≤ 300 行走单次流程；> 300 行按 300 行一窗切分，优先串行调用子智能体，主 agent 负责切窗、维护跨窗实体与术语追踪表、拼装写回与跨窗校验；不支持子智能体或调用失败时降级为主 agent 分批处理，并如实汇报）
-- 输出文件命名规则（`{原文件名}-去噪.md`；HTML 幻灯片由 `wash_html.py` 清洗时沿用 `{原文件名}-整理.md`）
+- 输出文件命名规则（`{原文件名}-去噪.md`）
 - 错别字与口音修正原则（仅修正明显错误，保持原文意思不变，不调整原文顺序）
 - 公式的 LaTeX 转写、去除提取噪音、去除署名与权属信息的规则与示例
 - 文内指代消歧规则（只用本篇前文已出现的实体替换跨句、跨段悬空指代，禁止联网与外部补全；无法判定的用 `<mark>` 标注）
@@ -84,16 +84,17 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 请查阅 `references/ordinotarum-extract.md`，其中详细定义了：
 
-- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `ordinotarum-wash` 完成（HTML 幻灯片先由 `wash_html.py` 完成结构清洗，`ordinotarum-wash` 阶段只做核对与文内指代消歧）
-- 提取脚本说明（`scripts/` 下的本地 PDF/PPT 脚本、本地 Word 脚本、本地 HTML 清洗与提取脚本、MinerU API 五种方式；均已实现）
+- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `ordinotarum-wash` 完成（HTML 提取稿与 PDF/PPT 提取稿同样按提取噪音规则整理）
+- 提取脚本说明（`scripts/` 下的本地 PDF/PPT 脚本、本地 Word 脚本、本地 HTML 提取脚本、MinerU API 四种方式；均已实现）
 - Word 本地提取（`extract_docx.py`：`.docx` 转 markdown，保留标题层级、列表、行内格式、表格与内嵌图片；楷体批注转淡灰色 `<mark>`，霞鹜文楷正文不误伤；支持目录批量、`--strip-version` 去版本号、`--out` 指定输出目录）
-- HTML 本地提取与清洗（`wash_html.py` 优先：自包含 HTML 幻灯片按语义重建标题、列表、表格、代码块与图注，页脚/导航/页码不入正文，data URI 图片与内联 SVG 落盘，直接产出 `{原文件名}-整理.md`；`extract_html.py` 仅逐页提取纯文本，产出 `{原文件名}-提取.md`；两者只依赖标准库）
+- HTML 本地提取（`extract_html.py`：自包含 HTML 幻灯片逐页提取文字，图片（含 data URI）、内联 SVG 与表格内图片落盘，直接产出 `{原文件名}-提取.md`；只依赖标准库）
+- 图片落盘规则（本地脚本与 MinerU 一致：位图写入 `assets/images/{笔记序号}-figs/`，SVG 写入 `assets/svgs/{笔记序号}-svgs/`，文件名为 `{笔记序号}-{序号}.{原扩展名}`，同图只落一份；用户声明不插入图片时才加 `--no-images`）
 - MinerU 支持的输入类型（PDF/PPT/DOC 及图片 png/jpg/jpeg/jp2/webp/gif/bmp；可直接上传图片做 OCR 提取文字）
 - MinerU 支持一次上传多个文件批量提取（PDF 与图片可混用，每批 ≤ 50 个、官方单批上限 200 个，各文件分别输出）
 - MinerU Token 配置（用 PowerShell 把 Token 写入用户环境变量 `MINERU_API_TOKEN`；脚本不读磁盘 Token 文件，未配置时会给出配置指引）
-- MinerU 的图片输出（默认把正文引用的图片落盘到提取稿同目录的 `assets/images/{笔记序号}-figs/`，SVG 写入 `assets/svgs/{笔记序号}-svgs/`，文件名为 `{笔记序号}-{序号}.{原扩展名}`，正文引用同步改写为相对路径；用户声明不插入图片时才加 `--no-images`）
+- MinerU 图片输出的特有边界（只落盘正文实际引用的图片，结果包中未被引用的只提示数量；`--no-images` 时不改写正文，保持 MinerU 原始相对路径）
 - MinerU 的可选 JSON 输出（默认不保存任何 JSON；仅当用户显式要求保留版式/结构信息时才加 `--save-json`，额外保存 `content_list.json` 与 `layout.json` 旁证文件，不保存 `model.json`）
-- 提取后的图片引用标准化（MinerU 图片落盘后，读取 `textura-nexus` 技能的 `references/texturanexus-imgformat.md`，按其规则对刚生成的提取稿执行一遍图片引用整理，计算显示宽度并统一为 `<img src="相对路径" width = {显示宽度}px>`；该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过）
+- 提取后的图片引用标准化（图片落盘后，读取 `skills/texturanexus` 下的 `references/texturanexus-imgformat.md`，用 `scripts/img_size.py` 计算显示宽度，把引用统一为 `<img src="相对路径" width = {显示宽度}px>`；本地脚本与 MinerU 提取均适用；该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过）
 - 提取失败处理（无法提取或结果为空时必须如实告知，不得编造）
 - 提取文件命名规则（`{原文件名}-提取.md`）与不删除原始提取文件等注意事项
 

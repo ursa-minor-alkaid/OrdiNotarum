@@ -1,34 +1,54 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-本地 PDF/PPTX 文字提取脚本（ordinotarum-extract 功能）
+本地 PDF/PPTX 提取脚本（ordinotarum-extract 功能）
 
 功能：
-    从 PDF / PPTX 文件中提取全部文字，生成 markdown 提取文件。
+    从 PDF / PPTX 文件中提取全部文字与页内图片，生成 markdown 提取文件。
     提取文件是"原始素材"，后续按 references/ordinotarum-wash.md 的
     规则做整理（修错别字、去空格换行等）。
 
+    - PDF 内嵌位图、PPT 图片形状（含 SVG 原件）写入
+      {提取稿目录}/assets/images/{笔记序号}-figs/，SVG 写入
+      {提取稿目录}/assets/svgs/{笔记序号}-svgs/，文件名为
+      {笔记序号}-{序号}.{原扩展名}；正文写 ![](相对路径)。
+    - 图片落盘后，按 skills/texturanexus 的 imgformat 规范计算显示宽度，
+      并统一改写为 <img src="..." width = {宽度}px>（由调用方执行）。
+    - PDF 内联图（xref 0）、jpx/jbig2 等无法直接查看的格式会跳过并计数。
+    - 用户声明不插入图片时加 --no-images：不落盘，只输出文字。
+
 用法：
-    python extract_pdf_pptx.py <文件路径> [更多文件路径...]
+    python extract_pdf_pptx.py <文件路径> [更多文件路径...] [选项]
+
+选项：
+    --no-images        不导出图片（正文保留纯文字，纯图片页以注释占位）
+    --no-auto-install  缺依赖库（PyMuPDF / python-pptx）时不自动安装
+    --install-deps     只安装依赖后退出（供交接前预热）
 
 输出：
     在源文件同目录下生成 {原文件名}-提取.md
     - 各页 / 各张幻灯片之间以 --- 分隔线分开（保留源结构线索）
     - PPT 的演讲者备注以 "> 备注：" 形式附在对应幻灯片之后
-    - 空白页 / 无文字幻灯片以 HTML 注释占位，便于核对缺页
+    - 图片统一追加在对应页 / 幻灯片文字之后（PDF 无可靠的图文相对位置）
+    - 空白页 / 无文字且无图片的页以 HTML 注释占位，便于核对缺页
     - 同名旧提取文件会被直接覆盖
 
 退出码：
     0  全部提取成功
     1  用法错误 / 文件不存在 / 不支持的文件类型
-    2  提取失败或结果为空（典型：扫描版 PDF）
+    2  提取失败或结果为空（典型：既无文字也无图片的扫描版 PDF）
     3  缺少依赖库（PyMuPDF / python-pptx），且自动安装被拒绝或失败
 """
 
-import sys
+import hashlib
 import pathlib
+import re
 import subprocess
+import sys
 from datetime import datetime
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import img_assets  # noqa: E402
 
 # ------------------------------------------------------------
 # 常量
@@ -42,6 +62,12 @@ HEADER_TEMPLATE = (
     "<!-- 本文件由 extract_pdf_pptx.py 自动提取生成 -->\n"
     "<!-- 源文件：{name} | {kind}数：{count} | 提取时间：{time} -->\n"
 )
+
+# 图片形状里 svgBlip 的关系 id 属性（OOXML 固定命名空间）
+R_EMBED = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+
+# 是否导出图片（--no-images 关闭）
+WITH_IMAGES = True
 
 
 class ExtractError(Exception):
@@ -63,8 +89,8 @@ class ExtractError(Exception):
 # 依赖表：(可导入模块名列表, pip 包名, 用途说明)
 # pymupdf 旧版只注册 fitz 模块名，故两个名字都尝试
 DEPENDENCIES = [
-    (["pymupdf", "fitz"], "PyMuPDF", "PDF 文字提取"),
-    (["pptx"], "python-pptx", "PPT 文字提取"),
+    (["pymupdf", "fitz"], "PyMuPDF", "PDF 提取"),
+    (["pptx"], "python-pptx", "PPT 提取"),
 ]
 
 # 是否允许缺依赖时自动安装（--no-auto-install 可关闭）
@@ -140,28 +166,66 @@ def ensure_module(import_names, pip_name, purpose, ask=True):
     return mod
 
 
+def _md_ref(rel):
+    """Markdown 图片引用；路径含空格时用尖括号包裹。"""
+    return f"![](<{rel}>)" if " " in rel else f"![]({rel})"
+
+
+def _prose(text):
+    """去掉图片引用与注释后的正文，用于判断纯图片页。"""
+    text = re.sub(r"!\[[^\]]*\]\((?:<[^>]*>|[^)]*)\)", "", text)
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S).strip()
+
+
 # ------------------------------------------------------------
 # PDF 提取（依赖：PyMuPDF）
 # ------------------------------------------------------------
 
-def extract_pdf(path):
-    """逐页提取 PDF 文字，返回"每页文字"组成的列表（空页为空字符串）。"""
+def extract_pdf(path, sink=None):
+    """逐页提取 PDF 文字与内嵌位图，返回"每页内容"组成的列表。
+
+    图片按 xref 去重，只在首次出现的页面插入一次引用；图片统一追加在该页
+    文字之后（PDF 没有可靠的图文相对位置）。
+    """
     # 优先新模块名 pymupdf；旧版只有 fitz，ensure_module 会依次尝试
-    fitz = ensure_module(["pymupdf", "fitz"], "PyMuPDF", "PDF 文字提取")
+    fitz = ensure_module(["pymupdf", "fitz"], "PyMuPDF", "PDF 提取")
 
     doc = fitz.open(path)
+    seen = set()
     try:
         blocks = []
         for page in doc:
             # "text" 模式按阅读顺序输出文字，是大多数场景的最佳选择
-            blocks.append(page.get_text("text").strip())
+            text = page.get_text("text").strip()
+            refs = []
+            if sink is not None:
+                for item in page.get_images(full=True):
+                    xref = item[0]
+                    if xref in seen:
+                        continue
+                    seen.add(xref)
+                    if xref == 0:
+                        sink.skip("PDF 内联图（xref 0）")
+                        continue
+                    try:
+                        info = doc.extract_image(xref)
+                        data = info.get("image")
+                        ext = "." + (info.get("ext") or "png")
+                    except Exception:
+                        sink.failed += 1
+                        continue
+                    rel, is_new = sink.save(f"pdf:{xref}", data=data, ext=ext)
+                    if rel and is_new:
+                        refs.append(_md_ref(rel))
+            parts = [p for p in [text, *refs] if p]
+            blocks.append("\n\n".join(parts))
     finally:
         doc.close()
 
-    # 整本都没有文字 → 大概率是扫描版 / 图片型 PDF
+    # 整本既没有文字也没有图片 → 大概率是损坏或空文件
     if not any(blocks):
         raise ExtractError(
-            2, "PDF 所有页面均未提取到文字，可能是扫描版/图片型 PDF，"
+            2, "PDF 所有页面均未提取到文字或图片，可能是扫描件/空文件，"
                "请改用 MinerU API（scripts/mineru_api.py）处理"
         )
     return blocks
@@ -171,10 +235,50 @@ def extract_pdf(path):
 # PPT 提取（依赖：python-pptx）
 # ------------------------------------------------------------
 
-def walk_shapes(shapes):
-    """深度优先遍历幻灯片上的形状，逐个产出其中的文字。
+def _svg_blip_part(shape):
+    """取形状里 asvg:svgBlip 指向的 SVG 原件；没有则返回 None。"""
+    for el in shape._element.iter():
+        tag = el.tag
+        if not isinstance(tag, str) or not tag.endswith("svgBlip"):
+            continue
+        rid = el.get(R_EMBED)
+        if not rid:
+            continue
+        try:
+            return shape.part.related_part(rid)
+        except Exception:
+            return None
+    return None
+
+
+def picture_ref(shape, sink):
+    """把图片形状落盘并返回引用；不是图片或落盘失败时返回空字符串。"""
+    if sink is None:
+        return ""
+    try:
+        image = shape.image          # 非图片形状没有该属性或会抛异常
+    except Exception:
+        return ""
+    svg_part = _svg_blip_part(shape)
+    try:
+        if svg_part is not None:
+            blob = svg_part.blob
+            ext = pathlib.Path(str(svg_part.partname)).suffix or ".svg"
+        else:
+            blob = image.blob
+            ext = "." + image.ext
+    except Exception:
+        return ""
+    key = "ppt:sha1:" + hashlib.sha1(blob).hexdigest()
+    rel, _ = sink.save(key, data=blob, ext=ext)
+    return _md_ref(rel) if rel else ""
+
+
+def walk_shapes(shapes, sink=None):
+    """深度优先遍历幻灯片上的形状，逐个产出文字或图片引用。
 
     - 组合形状：递归进入其子形状
+    - 图片：落盘后产出 ![](相对路径)
     - 表格：每行拼成制表符分隔的文本（尽量保留表格结构）
     - 普通文本框：直接取文字内容
     """
@@ -182,8 +286,13 @@ def walk_shapes(shapes):
 
     for shape in shapes:
         if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
-            yield from walk_shapes(shape.shapes)  # 组合形状 → 递归子形状
-        elif getattr(shape, "has_table", False):  # 仅表格形状有该属性
+            yield from walk_shapes(shape.shapes, sink)  # 组合形状 → 递归子形状
+            continue
+        ref = picture_ref(shape, sink)
+        if ref:
+            yield ref
+            continue
+        if getattr(shape, "has_table", False):  # 仅表格形状有该属性
             rows = ("\t".join(cell.text.strip() for cell in row.cells)
                     for row in shape.table.rows)
             yield "\n".join(rows)
@@ -191,17 +300,17 @@ def walk_shapes(shapes):
             yield shape.text_frame.text
 
 
-def extract_pptx(path):
-    """逐张幻灯片提取文字（含演讲者备注），返回"每张文字"组成的列表。"""
-    pptx = ensure_module(["pptx"], "python-pptx", "PPT 文字提取")
+def extract_pptx(path, sink=None):
+    """逐张幻灯片提取文字与图片（含演讲者备注），返回"每张内容"列表。"""
+    pptx = ensure_module(["pptx"], "python-pptx", "PPT 提取")
     Presentation = pptx.Presentation
 
     prs = Presentation(str(path))  # python-pptx 要求字符串路径
     blocks = []
 
     for slide in prs.slides:
-        # 收集这张幻灯片上所有形状的文字（已去除空段落）
-        parts = [t.strip() for t in walk_shapes(slide.shapes) if t.strip()]
+        # 收集这张幻灯片上所有形状的文字与图片（已去除空段落）
+        parts = [t.strip() for t in walk_shapes(slide.shapes, sink) if t.strip()]
 
         # 演讲者备注里常有口头补充的内容，一并保留
         if slide.has_notes_slide:
@@ -212,7 +321,7 @@ def extract_pptx(path):
         blocks.append("\n\n".join(parts))
 
     if not any(blocks):
-        raise ExtractError(2, "PPT 所有幻灯片均未提取到文字，文件可能损坏或为纯图片版式")
+        raise ExtractError(2, "PPT 所有幻灯片均未提取到文字或图片，文件可能损坏")
     return blocks
 
 
@@ -221,7 +330,7 @@ def extract_pptx(path):
 # ------------------------------------------------------------
 
 def assemble(path, kind, blocks):
-    """把逐页文字列表拼成最终的 markdown 文本。
+    """把逐页列表拼成最终的 markdown 文本。
 
     kind 为"页"或"幻灯片"，用于头部统计和空页占位注释的措辞。
     """
@@ -233,39 +342,44 @@ def assemble(path, kind, blocks):
     )
     # 空页用注释占位：不影响渲染，又能核对哪一页缺了内容
     filled = [
-        text if text.strip() else f"<!-- 第 {i} {kind}未提取到文字 -->"
+        text if text.strip() else f"<!-- 第 {i} {kind}未提取到文字或图片 -->"
         for i, text in enumerate(blocks, start=1)
     ]
     return header + "\n" + PAGE_SEPARATOR.join(filled) + "\n"
 
 
 def process_one(arg):
-    """处理单个文件：判定类型 → 提取 → 写出 {原文件名}-提取.md。"""
+    """处理单个文件：判定类型 → 提取（含落图）→ 写出 {原文件名}-提取.md。"""
     path = pathlib.Path(arg)
     if not path.is_file():
         raise ExtractError(1, f"文件不存在：{path}")
 
     suffix = path.suffix.lower()
-    if suffix == ".pdf":
-        blocks, kind = extract_pdf(path), "页"
-    elif suffix == ".pptx":
-        blocks, kind = extract_pptx(path), "幻灯片"
-    elif suffix == ".ppt":
-        raise ExtractError(1, f"不支持旧版 .ppt（{path.name}），请先用 PowerPoint 另存为 .pptx")
-    else:
+    if suffix not in (".pdf", ".pptx"):
+        if suffix == ".ppt":
+            raise ExtractError(1, f"不支持旧版 .ppt（{path.name}），请先用 PowerPoint 另存为 .pptx")
         raise ExtractError(1, f"不支持的文件类型：{path.name}（仅支持 .pdf / .pptx）")
 
-    content = assemble(path, kind, blocks)
     out = path.with_name(f"{path.stem}-提取.md")  # 输出到源文件同目录
+    sink = img_assets.ImageSink(out) if WITH_IMAGES else None
+
+    if suffix == ".pdf":
+        blocks, kind = extract_pdf(path, sink), "页"
+    else:
+        blocks, kind = extract_pptx(path, sink), "幻灯片"
+
+    content = assemble(path, kind, blocks)
     out.write_text(content, encoding="utf-8")
 
     # 汇报统计信息，供调用方（模型/用户）核对提取质量
     chars = sum(len(t) for t in blocks)
-    print(f"[成功] {path.name} → {out.name}（{len(blocks)} {kind}，共 {chars} 字）")
+    extra = f"，{sink.summary()}" if sink else "，未插入图片"
+    print(f"[成功] {path.name} → {out.name}（{len(blocks)} {kind}，共 {chars} 字{extra}）")
     empty = [i for i, t in enumerate(blocks, 1) if not t.strip()]
     if empty:
-        print(f"[提醒] 以下{kind}未提取到文字，可能为图片页："
-              f"{'、'.join(map(str, empty))}")
+        print(f"[提醒] 以下{kind}未提取到文字或图片：{'、'.join(map(str, empty))}")
+    if sink is not None and sink.saved and not any(_prose(t) for t in blocks):
+        print("[提醒] 未提取到文字，可能为纯图片页；需要文字时建议改用 MinerU API")
 
 
 # ------------------------------------------------------------
@@ -280,7 +394,7 @@ def install_all_deps():
 
 
 def main():
-    global AUTO_INSTALL
+    global AUTO_INSTALL, WITH_IMAGES
 
     # Windows 控制台默认可能是 GBK，强制 UTF-8 避免中文输出乱码/报错
     for stream in (sys.stdout, sys.stderr):
@@ -293,6 +407,9 @@ def main():
     if "--no-auto-install" in args:
         AUTO_INSTALL = False
         args = [a for a in args if a != "--no-auto-install"]
+    if "--no-images" in args:
+        WITH_IMAGES = False
+        args = [a for a in args if a != "--no-images"]
     if "--install-deps" in args:
         try:
             install_all_deps()
