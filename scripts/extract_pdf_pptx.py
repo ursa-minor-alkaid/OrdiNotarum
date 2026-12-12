@@ -14,6 +14,8 @@
       {笔记序号}-{序号}.{原扩展名}；正文写 ![](相对路径)。
     - 图片落盘后，按 skills/texturanexus 的 imgformat 规范计算显示宽度，
       并统一改写为 <img src="..." width = {宽度}px>（由调用方执行）。
+    - 同时记录每张图在原始页面上的宽度占比，写入图片目录的 layout.json；
+      img_size.py 据此还原图片在原文中的相对大小，避免小图被放大成整页宽。
     - PDF 内联图（xref 0）、jpx/jbig2 等无法直接查看的格式会跳过并计数。
     - 用户声明不插入图片时加 --no-images：不落盘，只输出文字。
 
@@ -24,6 +26,8 @@
     --no-images        不导出图片（正文保留纯文字，纯图片页以注释占位）
     --no-auto-install  缺依赖库（PyMuPDF / python-pptx）时不自动安装
     --install-deps     只安装依赖后退出（供交接前预热）
+    --backfill-layout  补写版面占比：--backfill-layout <源 PDF> <图片目录>
+                       用字节哈希匹配已落盘的图片，只写 layout.json，不改动图片
 
 输出：
     在源文件同目录下生成 {原文件名}-提取.md
@@ -41,6 +45,7 @@
 """
 
 import hashlib
+import json
 import pathlib
 import re
 import subprocess
@@ -181,6 +186,30 @@ def _prose(text):
 # PDF 提取（依赖：PyMuPDF）
 # ------------------------------------------------------------
 
+def _pdf_page_fracs(doc):
+    """统计每张图在页面上的宽度占比：{xref: 安置宽 / 页宽}。
+
+    同一 xref 在页面上出现多次时取首次安置的尺寸。旋转放置的图片用外接矩形
+    宽度近似，会略微高估占比。
+    """
+    fracs = {}
+    for page in doc:
+        page_width = page.rect.width or 0
+        if page_width <= 0:
+            continue
+        for info in page.get_image_info(xrefs=True):
+            xref = info.get("xref")
+            if not xref or xref in fracs:
+                continue
+            bbox = info.get("bbox")
+            if not bbox:
+                continue
+            width = bbox[2] - bbox[0]
+            if width > 0:
+                fracs[xref] = width / page_width
+    return fracs
+
+
 def extract_pdf(path, sink=None):
     """逐页提取 PDF 文字与内嵌位图，返回"每页内容"组成的列表。
 
@@ -193,6 +222,7 @@ def extract_pdf(path, sink=None):
     doc = fitz.open(path)
     seen = set()
     try:
+        fracs = _pdf_page_fracs(doc) if sink is not None else {}
         blocks = []
         for page in doc:
             # "text" 模式按阅读顺序输出文字，是大多数场景的最佳选择
@@ -214,7 +244,8 @@ def extract_pdf(path, sink=None):
                     except Exception:
                         sink.failed += 1
                         continue
-                    rel, is_new = sink.save(f"pdf:{xref}", data=data, ext=ext)
+                    rel, is_new = sink.save(f"pdf:{xref}", data=data, ext=ext,
+                                            page_frac=fracs.get(xref))
                     if rel and is_new:
                         refs.append(_md_ref(rel))
             parts = [p for p in [text, *refs] if p]
@@ -251,8 +282,11 @@ def _svg_blip_part(shape):
     return None
 
 
-def picture_ref(shape, sink):
-    """把图片形状落盘并返回引用；不是图片或落盘失败时返回空字符串。"""
+def picture_ref(shape, sink, slide_width=None):
+    """把图片形状落盘并返回引用；不是图片或落盘失败时返回空字符串。
+
+    slide_width 为幻灯片宽度（EMU），用于算出图片在页面上的宽度占比。
+    """
     if sink is None:
         return ""
     try:
@@ -269,12 +303,19 @@ def picture_ref(shape, sink):
             ext = "." + image.ext
     except Exception:
         return ""
+    # 组合形状内的图按顶层坐标近似，不做变换矩阵累积
+    page_frac = None
+    if slide_width:
+        try:
+            page_frac = float(shape.width) / float(slide_width)
+        except (TypeError, ValueError, ZeroDivisionError):
+            page_frac = None
     key = "ppt:sha1:" + hashlib.sha1(blob).hexdigest()
-    rel, _ = sink.save(key, data=blob, ext=ext)
+    rel, _ = sink.save(key, data=blob, ext=ext, page_frac=page_frac)
     return _md_ref(rel) if rel else ""
 
 
-def walk_shapes(shapes, sink=None):
+def walk_shapes(shapes, sink=None, slide_width=None):
     """深度优先遍历幻灯片上的形状，逐个产出文字或图片引用。
 
     - 组合形状：递归进入其子形状
@@ -286,9 +327,9 @@ def walk_shapes(shapes, sink=None):
 
     for shape in shapes:
         if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
-            yield from walk_shapes(shape.shapes, sink)  # 组合形状 → 递归子形状
+            yield from walk_shapes(shape.shapes, sink, slide_width)  # 组合形状 → 递归子形状
             continue
-        ref = picture_ref(shape, sink)
+        ref = picture_ref(shape, sink, slide_width)
         if ref:
             yield ref
             continue
@@ -306,11 +347,12 @@ def extract_pptx(path, sink=None):
     Presentation = pptx.Presentation
 
     prs = Presentation(str(path))  # python-pptx 要求字符串路径
+    slide_width = prs.slide_width
     blocks = []
 
     for slide in prs.slides:
         # 收集这张幻灯片上所有形状的文字与图片（已去除空段落）
-        parts = [t.strip() for t in walk_shapes(slide.shapes, sink) if t.strip()]
+        parts = [t.strip() for t in walk_shapes(slide.shapes, sink, slide_width) if t.strip()]
 
         # 演讲者备注里常有口头补充的内容，一并保留
         if slide.has_notes_slide:
@@ -370,10 +412,13 @@ def process_one(arg):
 
     content = assemble(path, kind, blocks)
     out.write_text(content, encoding="utf-8")
+    layout_paths = sink.flush_layout() if sink is not None else []
 
     # 汇报统计信息，供调用方（模型/用户）核对提取质量
     chars = sum(len(t) for t in blocks)
     extra = f"，{sink.summary()}" if sink else "，未插入图片"
+    if layout_paths:
+        extra += f"，版面占比 {len(sink.layouts)} 条已写入 layout.json"
     print(f"[成功] {path.name} → {out.name}（{len(blocks)} {kind}，共 {chars} 字{extra}）")
     empty = [i for i, t in enumerate(blocks, 1) if not t.strip()]
     if empty:
@@ -385,6 +430,57 @@ def process_one(arg):
 # ------------------------------------------------------------
 # 主入口
 # ------------------------------------------------------------
+
+def backfill_layout(pdf_path, figs_dir):
+    """为已落盘的图片补写版面占比：只写 layout.json，不改动任何图片。
+
+    用 extract_image 取出的字节哈希匹配文件——落盘时是原始字节直写，
+    命中即为同一张图，不存在按尺寸猜测的歧义。
+    """
+    fitz = ensure_module(["pymupdf", "fitz"], "PyMuPDF", "版面补写")
+    source = pathlib.Path(pdf_path)
+    directory = pathlib.Path(figs_dir)
+    if not source.is_file():
+        print(f"[失败] 源文件不存在：{source}")
+        return 1
+    if not directory.is_dir():
+        print(f"[失败] 图片目录不存在：{directory}")
+        return 1
+
+    existing = {}
+    file_count = 0
+    for item in directory.iterdir():
+        if not item.is_file() or item.suffix.lower() == ".json":
+            continue
+        file_count += 1
+        existing.setdefault(hashlib.md5(item.read_bytes()).hexdigest(), []).append(item.name)
+
+    matched = {}
+    doc = fitz.open(str(source))
+    try:
+        for xref, frac in _pdf_page_fracs(doc).items():
+            try:
+                data = doc.extract_image(xref).get("image")
+            except Exception:
+                continue
+            for name in existing.get(hashlib.md5(data).hexdigest(), []) if data else []:
+                matched[name] = {"page_frac": frac, "origin": "pdf"}
+    finally:
+        doc.close()
+
+    if not matched:
+        print(f"[失败] {source.name} 未匹配到 {directory} 中的图片（可能源文件不符或图片被替换）")
+        return 2
+    path = img_assets.write_layout(directory, matched)
+    if path is None:
+        print(f"[失败] 无法写入 {directory / 'layout.json'}")
+        return 2
+    print(f"[成功] 已写入 {path.name}：匹配 {len(matched)} 张 / 目录内 {file_count} 张")
+    missing = file_count - len(matched)
+    if missing > 0:
+        print(f"[提醒] 有 {missing} 张未匹配，重算宽度时这些图会退回像素规则")
+    return 0
+
 
 def install_all_deps():
     """--install-deps：把全部依赖一次装齐（已安装的自动跳过），供交接前预热。"""
@@ -417,6 +513,13 @@ def main():
             print(f"[失败] {e.message}")
             sys.exit(e.code)
         sys.exit(0)
+
+    if "--backfill-layout" in args:
+        rest = [a for a in args if a != "--backfill-layout"]
+        if len(rest) != 2:
+            print("[失败] 用法：--backfill-layout <源 PDF> <图片目录>")
+            sys.exit(1)
+        sys.exit(backfill_layout(rest[0], rest[1]))
 
     if not args:
         print(__doc__)  # 打印用法说明
