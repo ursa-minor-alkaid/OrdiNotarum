@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-本地 PDF/PPTX 提取脚本（ordinotarum-extract 功能）
+本地 PDF/PPTX 提取脚本（OrdiNotarum-extract 功能）
 
 功能：
     从 PDF / PPTX 文件中提取全部文字与页内图片，生成 markdown 提取文件。
-    提取文件是"原始素材"，后续按 references/ordinotarum-wash.md 的
+    提取文件是"原始素材"，后续按 references/OrdiNotarum-wash.md 的
     规则做整理（修错别字、去空格换行等）。
 
     - PDF 内嵌位图、PPT 图片形状（含 SVG 原件）写入
       {提取稿目录}/assets/images/{笔记序号}-figs/，SVG 写入
       {提取稿目录}/assets/svgs/{笔记序号}-svgs/，文件名为
       {笔记序号}-{序号}.{原扩展名}；正文写 ![](相对路径)。
-    - 图片落盘后，按 skills/texturanexus 的 imgformat 规范计算显示宽度，
+    - 图片落盘后，按 skills/TexturaNexus 的 imgformat 规范计算显示宽度，
       并统一改写为 <img src="..." width = {宽度}px>（由调用方执行）。
     - 同时记录每张图在原始页面上的宽度占比，写入图片目录的 layout.json；
       img_size.py 据此还原图片在原文中的相对大小，避免小图被放大成整页宽。

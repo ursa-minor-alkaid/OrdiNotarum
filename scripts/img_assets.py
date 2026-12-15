@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""提取阶段的图片落盘工具（ordinotarum 各提取脚本共用）。
+"""提取阶段的图片落盘工具（OrdiNotarum 各提取脚本共用）。
 
 职责是图片资产的书账：目录与文件名的确定、序号分配、同一图片去重，以及
-记录图片在原始页面上的宽度占比。显示宽度仍由 skills/texturanexus 的
+记录图片在原始页面上的宽度占比。显示宽度仍由 skills/TexturaNexus 的
 imgformat 规范负责，本模块不做宽度计算。
 
 版面占比写入 {图片目录}/layout.json，供 img_size.py 还原图片的相对大小：

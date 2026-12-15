@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""本地 HTML 幻灯片提取脚本（ordinotarum-extract 功能）
+"""本地 HTML 幻灯片提取脚本（OrdiNotarum-extract 功能）
 
 功能：
     从自包含 HTML 幻灯片中逐页提取文字，并把页内图片落盘、改写为相对引用，
     生成 markdown 提取稿。提取稿是"原始素材"，后续按
-    references/ordinotarum-wash.md 的规则整理。
+    references/OrdiNotarum-wash.md 的规则整理。
 
     - 图片（含 data URI、相对路径、表格单元格内的图片）写入
       {提取稿目录}/assets/images/{笔记序号}-figs/，内联 SVG 写入
       {提取稿目录}/assets/svgs/{笔记序号}-svgs/，文件名为
       {笔记序号}-{序号}.{原扩展名}；正文写 ![](相对路径)。
-    - 图片落盘后，按 skills/texturanexus 的 imgformat 规范计算显示宽度，
+    - 图片落盘后，按 skills/TexturaNexus 的 imgformat 规范计算显示宽度，
       并统一改写为 <img src="..." width = {宽度}px>（由调用方执行）。
     - 用户声明不插入图片时加 --no-images：不落盘，正文保留 [IMG] 标记。
 

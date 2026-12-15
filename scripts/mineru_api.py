@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-MinerU API 文字提取脚本（ordinotarum-extract 功能 · 云端备选）
+MinerU API 文字提取脚本（OrdiNotarum-extract 功能 · 云端备选）
 
 功能：
     调用 MinerU 精准解析 API（/api/v4），从 PDF/图片/DOC/PPT 等文件中提取
@@ -19,7 +19,7 @@ MinerU API 文字提取脚本（ordinotarum-extract 功能 · 云端备选）
     图片默认随提取稿落盘并改写正文引用（详见「输出」）；不需要图片时加
     --no-images。
 
-    提取文件是"原始素材"，后续按 references/ordinotarum-wash.md 的规则
+    提取文件是"原始素材"，后续按 references/OrdiNotarum-wash.md 的规则
     做整理（修错别字、去空格换行等）。
 
 用法：
@@ -522,7 +522,7 @@ def download_result(requests, zip_url):
 def save_images(out_path, text, image_blobs):
     """把结果包中的图片落盘，并把正文引用改写为相对提取稿的新路径。
 
-    目录与命名由 img_assets.ImageSink 统一处理，与 texturanexus 的
+    目录与命名由 img_assets.ImageSink 统一处理，与 TexturaNexus 的
     imgformat 规范保持一致：
       位图  {提取稿所在目录}/assets/images/{笔记序号}-figs/{笔记序号}-{序号}.{原扩展名}
       SVG   {提取稿所在目录}/assets/svgs/{笔记序号}-svgs/{笔记序号}-{序号}.{原扩展名}

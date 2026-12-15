@@ -2,9 +2,9 @@
 
 ## 功能定义
 
-将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取**：提取稿**不是最终笔记**，后续通过 `ordinotarum-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）将其转化为笔记，或通过 `novumvolume-add`（添加内容）归入已有母笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式；HTML 幻灯片由 `extract_html.py` 逐页提取文字并把图片与内联 SVG 落盘；PDF/PPT 由 `extract_pdf_pptx.py` 提取文字与内嵌图片。MinerU 云端提取默认把结果包中正文引用的图片一并落盘并改写引用，仅当用户声明不插入图片时才加 `--no-images` 跳过；JSON 版式信息为可选项，仅在用户显式要求时接收。
+将 PDF/PPT/Word/图片/HTML 文件中的文字内容提取出来，生成提取稿（中间文档）。本功能**只负责提取**：提取稿**不是最终笔记**，后续通过 `OrdiNotarum-wash`（初始化整理，含修错别字、去噪、公式转写等整理规则）将其转化为笔记，或通过 `NovumVolume-add`（添加内容）归入已有母笔记。Word（.docx）由 `extract_docx.py` 本地转换并保留格式；HTML 幻灯片由 `extract_html.py` 逐页提取文字并把图片与内联 SVG 落盘；PDF/PPT 由 `extract_pdf_pptx.py` 提取文字与内嵌图片。MinerU 云端提取默认把结果包中正文引用的图片一并落盘并改写引用，仅当用户声明不插入图片时才加 `--no-images` 跳过；JSON 版式信息为可选项，仅在用户显式要求时接收。
 
-所有提取方式共用同一套图片规则：图片落盘到 `assets/images/{笔记序号}-figs/`（SVG 为 `assets/svgs/{笔记序号}-svgs/`），正文写 `![](相对路径)`；能取得版面尺寸的提取方式（PDF/PPT）同时把每张图在原始页面上的宽度占比写入图片目录的 `layout.json`。提取完成后按 `texturanexus` 技能的 imgformat 规范计算宽度并统一改写为 `<img src="..." width = {显示宽度}px>`。
+所有提取方式共用同一套图片规则：图片落盘到 `assets/images/{笔记序号}-figs/`（SVG 为 `assets/svgs/{笔记序号}-svgs/`），正文写 `![](相对路径)`；能取得版面尺寸的提取方式（PDF/PPT）同时把每张图在原始页面上的宽度占比写入图片目录的 `layout.json`。提取完成后按 `TexturaNexus` 技能的 imgformat 规范计算宽度并统一改写为 `<img src="..." width = {显示宽度}px>`。
 
 ---
 
@@ -21,7 +21,7 @@
    - 命名规则：`{原文件名}-提取.md`（或 .txt）
    - 可选 JSON 旁证：MinerU 默认不保存 JSON；仅当用户显式要求保留版式/结构信息时，调用时加 `--save-json`，额外生成 `{原文件名}-提取-content_list.json` 与 `{原文件名}-提取-layout.json`
    - 图片：默认把正文引用的图片落盘到提取稿同目录的 `assets/images/{笔记序号}-figs/`（SVG 为 `assets/svgs/{笔记序号}-svgs/`），并把正文引用改写为相对路径；用户声明不插入图片时加 `--no-images`（各脚本的具体语义见「图片落盘规则」）
-3. **图片引用标准化（所有提取方式必做）**：图片落盘后，读取 `texturanexus` 技能的 `references/texturanexus-imgformat.md`，按其规则计算显示宽度，把提取稿中的图片引用统一为 `<img src="相对引用路径" width = {显示宽度}px>`。该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过（详见下文「提取后的图片引用标准化」）
+3. **图片引用标准化（所有提取方式必做）**：图片落盘后，读取 `TexturaNexus` 技能的 `references/TexturaNexus-imgformat.md`，按其规则计算显示宽度，把提取稿中的图片引用统一为 `<img src="相对引用路径" width = {显示宽度}px>`。该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过（详见下文「提取后的图片引用标准化」）
 4. **写入与覆盖规则**：按 `<plugin_root>/shared/fileops/fileops.md` 执行，目标路径已存在时直接覆盖写入，不另存副本、不创建备份；脚本显式 `--skip-existing` 保留为跳过已存在同名输出的选项。
 5. **失败处理（必须遵守）**：
    - 脚本无法运行、无法提取、或提取结果为空 → **必须如实告知用户**，说明具体原因
@@ -59,7 +59,7 @@
 
 ## 提取后的图片引用标准化（必做）
 
-图片落盘完成后，读取 `texturanexus` 技能的 `references/texturanexus-imgformat.md`，按其规则对刚生成的提取稿执行一遍图片引用整理。显示宽度由该技能的 `scripts/img_size.py` 计算，在 `skills/texturanexus` 目录执行：
+图片落盘完成后，读取 `TexturaNexus` 技能的 `references/TexturaNexus-imgformat.md`，按其规则对刚生成的提取稿执行一遍图片引用整理。显示宽度由该技能的 `scripts/img_size.py` 计算，在 `skills/TexturaNexus` 目录执行：
 
 ```bash
 python scripts/img_size.py <图片路径> [更多图片路径...]
@@ -77,7 +77,7 @@ python scripts/img_size.py <图片路径> [更多图片路径...]
 
 ## PDF/PPT 提取（本地 · scripts/extract_pdf_pptx.py）
 
-从 PDF / PPTX 文件中提取全部文字与内嵌图片，生成 markdown 提取稿。适用于**文字版** PDF 与 PPT；扫描版 / 图片型 PDF 提取不到文字与图片时（退出码 2）改用 MinerU API。提取稿是「原始素材」，后续按 `ordinotarum-wash` 规则整理。脚本只读源文件，不改动源文件。
+从 PDF / PPTX 文件中提取全部文字与内嵌图片，生成 markdown 提取稿。适用于**文字版** PDF 与 PPT；扫描版 / 图片型 PDF 提取不到文字与图片时（退出码 2）改用 MinerU API。提取稿是「原始素材」，后续按 `OrdiNotarum-wash` 规则整理。脚本只读源文件，不改动源文件。
 
 ### 运行
 
@@ -165,7 +165,7 @@ python scripts/extract_docx.py "archives\纵向笔记（临时）" --strip-versi
 
 ## HTML 提取（本地 · scripts/extract_html.py）
 
-从自包含 HTML 幻灯片中逐页提取文字，并把页内图片与内联 SVG 落盘，生成 markdown 提取稿。适用于 HTML 导出的演示文稿（每页由独立容器包裹）；脚本只读源文件，只依赖标准库。结构清洗与去噪不在提取阶段完成，后续按 `ordinotarum-wash` 的规则整理。
+从自包含 HTML 幻灯片中逐页提取文字，并把页内图片与内联 SVG 落盘，生成 markdown 提取稿。适用于 HTML 导出的演示文稿（每页由独立容器包裹）；脚本只读源文件，只依赖标准库。结构清洗与去噪不在提取阶段完成，后续按 `OrdiNotarum-wash` 的规则整理。
 
 ### 运行
 
@@ -322,7 +322,7 @@ python mineru_api.py 第一章.pdf 第二章.pdf 架构图.png
 - JSON 为可选输出：默认不接收任何 JSON；显式 `--save-json` 时保存 `content_list.json` 与 `layout.json`（不保存 `model.json`）
 - 图片导出与本地脚本一致：默认把结果包中正文引用的图片写入 `assets` 并改写引用，`--no-images` 关闭；`extract_pdf_pptx.py`、`extract_docx.py`、`extract_html.py` 都按同一套目录与命名落盘
 - Word（`.docx`）提取优先用本地 `scripts/extract_docx.py`；旧版 `.doc`、扫描件或复杂版式的 Word 文档可改用 MinerU API
-- 内容为 MinerU 解析后的干净 Markdown（含公式 LaTeX、表格等）；后续用 `ordinotarum-wash` 整理时仍要检查有无缺页
+- 内容为 MinerU 解析后的干净 Markdown（含公式 LaTeX、表格等）；后续用 `OrdiNotarum-wash` 整理时仍要检查有无缺页
 - 单文件大小上限 200 MB、页数上限 600 页（精准解析 API 官方限制）；多个文件会自动分批（每批 ≤ 50 个）上传解析
 - 超过 600 页的超长文档：用 `--pages` 按页范围多次提取（如 `--pages 1-600`、`--pages 601-1200`），再人工/后续功能合并
 - 注意：网上常见的"10 MB / 20 页"限制属于 **Agent 轻量解析 API**（免登录那个），与我们使用的精准解析 API 无关

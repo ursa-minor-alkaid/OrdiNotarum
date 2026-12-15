@@ -1,5 +1,5 @@
 ---
-name: "ordinotarum"
+name: "OrdiNotarum"
 description: "通用笔记整理相关技能，包括：初始化并整理笔记（OCR结果）、将笔记规范化整理、提取PDF/PPT/Word/图片/HTML内容并整理成文、将笔记批量导出为 PDF 或 Word 等；用户说有关笔记整理时，使用该技能"
 ---
 
@@ -32,15 +32,15 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 本 Skill 包含四个核心功能模块，分别定义在 `references/` 目录下的独立文件中。请根据用户的具体需求，查阅对应文件并按其规范执行。
 
-文件夹结构与文件归类的整理已独立为 `texturanexus` 技能，本 Skill 不再涉及；遇到此类请求时改用该技能。
+文件夹结构与文件归类的整理已独立为 `TexturaNexus` 技能，本 Skill 不再涉及；遇到此类请求时改用该技能。
 
-向已有笔记中添加内容（add）与为图片批量生成描述（depict）已独立为 `novumvolume` 技能，本 Skill 不再涉及；遇到此类请求时改用该技能。
+向已有笔记中添加内容（add）与为图片批量生成描述（depict）已独立为 `NovumVolume` 技能，本 Skill 不再涉及；遇到此类请求时改用该技能。
 
 ### 1. 初始化并整理笔记
 
 适用于：用户要求从零整理原始笔记文字稿（OCR 识别结果或录音转文字内容），生成规范的笔记文档。
 
-请查阅 `references/ordinotarum-wash.md`，其中详细定义了：
+请查阅 `references/OrdiNotarum-wash.md`，其中详细定义了：
 
 - 输入来源说明（OCR 识别结果 / 录音转文字内容 / Word 提取稿 / HTML 提取稿，各自的典型错误类型与预处理情况）
 - 处理流程与规模判定（按 `<plugin_root>/shared/fileops/divide&conquer.md` 用 LLM 估算正文体量，约 6000 至 7000 字/词为一个分割单位；超过时按章节与小节标题边界切分，优先串行调用子智能体，主 agent 负责估算与切分、维护跨窗实体与术语追踪表、拼装写回与跨窗校验；不支持子智能体或调用失败时降级为主 agent 分批处理，并如实汇报）
@@ -54,7 +54,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求将已有笔记重新组织为结构清晰、逻辑完整的标准化笔记（格式自适应）。
 
-请查阅 `references/ordinotarum-standardize.md`，其中详细定义了：
+请查阅 `references/OrdiNotarum-standardize.md`，其中详细定义了：
 
 - 输出文件命名规则（`{原文件名称}-标准化.md`）
 - 格式确定规则（有以往整理好的笔记则参考其格式；没有或用户没说，则按笔记逻辑内容自行组织）
@@ -66,9 +66,9 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求将 PDF/PPT/Word/图片/HTML 的内容提取、整理出来（如"把这个 PPT 整理成文档""提取这个 PDF 的内容""把这张图片里的文字提取出来""把 Word 笔记转成 markdown""把这个 HTML 幻灯片提取成笔记"）。
 
-请查阅 `references/ordinotarum-extract.md`，其中详细定义了：
+请查阅 `references/OrdiNotarum-extract.md`，其中详细定义了：
 
-- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `ordinotarum-wash` 完成（HTML 提取稿与 PDF/PPT 提取稿同样按提取噪音规则整理）
+- 提取脚本调用（先本地脚本，失败或效果差时改用 MinerU API）；整理环节交由 `OrdiNotarum-wash` 完成（HTML 提取稿与 PDF/PPT 提取稿同样按提取噪音规则整理）
 - 提取脚本说明（`scripts/` 下的本地 PDF/PPT 脚本、本地 Word 脚本、本地 HTML 提取脚本、MinerU API 四种方式；均已实现）
 - Word 本地提取（`extract_docx.py`：`.docx` 转 markdown，保留标题层级、列表、行内格式、表格与内嵌图片；楷体批注转淡灰色 `<mark>`，霞鹜文楷正文不误伤；支持目录批量、`--strip-version` 去版本号、`--out` 指定输出目录）
 - HTML 本地提取（`extract_html.py`：自包含 HTML 幻灯片逐页提取文字，图片（含 data URI）、内联 SVG 与表格内图片落盘，直接产出 `{原文件名}-提取.md`；只依赖标准库）
@@ -78,7 +78,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 - MinerU Token 配置（用 PowerShell 把 Token 写入用户环境变量 `MINERU_API_TOKEN`；脚本不读磁盘 Token 文件，未配置时会给出配置指引）
 - MinerU 图片输出的特有边界（只落盘正文实际引用的图片，结果包中未被引用的只提示数量；`--no-images` 时不改写正文，保持 MinerU 原始相对路径）
 - MinerU 的可选 JSON 输出（默认不保存任何 JSON；仅当用户显式要求保留版式/结构信息时才加 `--save-json`，额外保存 `content_list.json` 与 `layout.json` 旁证文件，不保存 `model.json`）
-- 提取后的图片引用标准化（图片落盘后，读取 `skills/texturanexus` 下的 `references/texturanexus-imgformat.md`，用 `scripts/img_size.py` 计算显示宽度，把引用统一为 `<img src="相对路径" width = {显示宽度}px>`；本地脚本与 MinerU 提取均适用；该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过）
+- 提取后的图片引用标准化（图片落盘后，读取 `skills/TexturaNexus` 下的 `references/TexturaNexus-imgformat.md`，用 `scripts/img_size.py` 计算显示宽度，把引用统一为 `<img src="相对路径" width = {显示宽度}px>`；本地脚本与 MinerU 提取均适用；该规范无法读取或标准化未能完成时，如实告知用户与原因，不得静默跳过）
 - 提取失败处理（无法提取或结果为空时必须如实告知，不得编造）
 - 提取文件命名规则（`{原文件名}-提取.md`）与不删除原始提取文件等注意事项
 
@@ -86,7 +86,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 适用于：用户要求把笔记导出为 PDF 或 Word，或要求把某个目录下的笔记批量导出为 PDF / Word；只说"导出"未指定格式时先确认格式。
 
-请查阅 `references/ordinotarum-export.md`，其中详细定义了：
+请查阅 `references/OrdiNotarum-export.md`，其中详细定义了：
 
 - 两种导出脚本：`scripts/md2pdf.py`（PDF；版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档：普通档为默认，正文 10pt、标题 H1~H6 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、图片显式宽度 90%；`--compact` 为紧凑档，正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt、行距 1.75、上下页边距减半、图片显式宽度 70%；代码块自动换行并使用浅灰底）与 `scripts/md2docx.py`（Word；python-docx 生成 .docx，还原标题等级、`<mark>` / span 文字高亮与背景色、图片插入、表格、列表、引用等；公式转 Word 原生公式对象；源笔记只读）
 - 前置条件（PDF 需用户自行安装 Markdown Preview Enhanced 扩展且本机有 Chrome/Edge；Word 需 `pip install python-docx markdown-it-py`，公式另需 latex2mathml（首次运行自动安装）与本机 Office 的 `MML2OMML.XSL`，不需要扩展）

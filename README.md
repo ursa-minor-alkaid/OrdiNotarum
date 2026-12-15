@@ -11,12 +11,12 @@
 
 | # | 功能      | 说明                                                                | 定义文件                                  |
 | - | ------- | ----------------------------------------------------------------- | ------------------------------------- |
-| 1 | PDF/PPT/Word/图片/HTML提取 | 调用脚本提取 PDF/PPT/DOC/图片/HTML 文字为提取稿（本地或 MinerU API；所有提取方式默认把页内图片落盘并插入提取稿，提取后按 imgformat 规范统一引用）；Word（.docx）本地转换为保留格式的 markdown；自包含 HTML 幻灯片用 `extract_html.py` 逐页提取文字并把图片、内联 SVG 与表格内图片落盘；只负责提取，后续整理与核对交由 `ordinotarum-wash`；提取失败如实告知，不编造 | `references/ordinotarum-extract.md`        |
-| 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / PDF/PPT 提取稿 / HTML 提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音与署名权属信息，并用本篇前文已出现的实体消解跨句跨段悬空指代（仅本地消歧、不联网，无法判定时用 `<mark>` 标注）；按正文体量估算约 6000 至 7000 字/词为一个分割单位，超过时按章节与小节标题边界切分、串行调用子智能体，主 agent 维护跨窗实体追踪表并拼装校验，子智能体不可用时降级分批并如实汇报；在原文件上修改后重命名为 `{原文件名}-去噪.md`；不添加内容，除上述指代还原与噪音删除外不改动正文             | `references/ordinotarum-wash.md`         |
-| 3 | 规范化整理   | 将笔记重组为结构清晰的标准化笔记（`{原文件名}-标准化.md`）：有以往整理笔记则参考其格式，否则按笔记逻辑自行组织；仅调序不改内容，疑点用 `<mark>` 标注 | `references/ordinotarum-standardize.md`    |
-| 4 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题 H1~H6 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档沿用原紧凑字号（正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt），行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/ordinotarum-export.md`       |
+| 1 | PDF/PPT/Word/图片/HTML提取 | 调用脚本提取 PDF/PPT/DOC/图片/HTML 文字为提取稿（本地或 MinerU API；所有提取方式默认把页内图片落盘并插入提取稿，提取后按 imgformat 规范统一引用）；Word（.docx）本地转换为保留格式的 markdown；自包含 HTML 幻灯片用 `extract_html.py` 逐页提取文字并把图片、内联 SVG 与表格内图片落盘；只负责提取，后续整理与核对交由 `OrdiNotarum-wash`；提取失败如实告知，不编造 | `references/OrdiNotarum-extract.md`        |
+| 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / PDF/PPT 提取稿 / HTML 提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音与署名权属信息，并用本篇前文已出现的实体消解跨句跨段悬空指代（仅本地消歧、不联网，无法判定时用 `<mark>` 标注）；按正文体量估算约 6000 至 7000 字/词为一个分割单位，超过时按章节与小节标题边界切分、串行调用子智能体，主 agent 维护跨窗实体追踪表并拼装校验，子智能体不可用时降级分批并如实汇报；在原文件上修改后重命名为 `{原文件名}-去噪.md`；不添加内容，除上述指代还原与噪音删除外不改动正文             | `references/OrdiNotarum-wash.md`         |
+| 3 | 规范化整理   | 将笔记重组为结构清晰的标准化笔记（`{原文件名}-标准化.md`）：有以往整理笔记则参考其格式，否则按笔记逻辑自行组织；仅调序不改内容，疑点用 `<mark>` 标注 | `references/OrdiNotarum-standardize.md`    |
+| 4 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题 H1~H6 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档沿用原紧凑字号（正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt），行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/OrdiNotarum-export.md`       |
 
-向已有笔记中添加内容（add）与为图片生成描述（depict）由 `novumvolume` 技能负责；本技能只处理从原始材料到整理稿、提取稿和导出成品的流程。
+向已有笔记中添加内容（add）与为图片生成描述（depict）由 `NovumVolume` 技能负责；本技能只处理从原始材料到整理稿、提取稿和导出成品的流程。
 
 ## 脚本
 
@@ -33,19 +33,19 @@
 
 ### 安装
 
-- 从本仓库的 GitHub Release 下载 `ordinotarum.zip`，上传到 Agent 客户端的技能上传/安装界面
-- 或直接把 `ordinotarum.zip` 发送给模型，由其在客户端完成安装
-- 在仓库根目录生成安装包：`python -c "import zipfile,pathlib; z=zipfile.ZipFile('ordinotarum.zip','w',zipfile.ZIP_DEFLATED); files=[pathlib.Path('SKILL.md'),*sorted(pathlib.Path('references').rglob('*.md')),*sorted(pathlib.Path('scripts').rglob('*.py'))]; [z.write(p,p.as_posix()) for p in files if '__pycache__' not in p.parts]; z.close()"`
+- 从本仓库的 GitHub Release 下载 `OrdiNotarum.zip`，上传到 Agent 客户端的技能上传/安装界面
+- 或直接把 `OrdiNotarum.zip` 发送给模型，由其在客户端完成安装
+- 在仓库根目录生成安装包：`python -c "import zipfile,pathlib; z=zipfile.ZipFile('OrdiNotarum.zip','w',zipfile.ZIP_DEFLATED); files=[pathlib.Path('SKILL.md'),*sorted(pathlib.Path('references').rglob('*.md')),*sorted(pathlib.Path('scripts').rglob('*.py'))]; [z.write(p,p.as_posix()) for p in files if '__pycache__' not in p.parts]; z.close()"`
 
 ### 在对话中激活
 
 对模型说"整理笔记"、"把这个 PPT 整理成文档"等即可触发对应功能；技能入口与各功能的详细规范见 `SKILL.md` 与 `references/`
 
-MinerU 提取默认把结果包中正文引用的图片落盘并插入提取稿（写入提取稿同目录的 `assets/images/{笔记序号}-figs/`，SVG 为 `assets/svgs/{笔记序号}-svgs/`），本地脚本（PDF/PPT、Word、HTML）同样落盘；落盘后按 `texturanexus` 技能的 imgformat 规范计算显示宽度，并把引用统一为 `<img src="..." width = {显示宽度}px>`。用户声明不插入图片时才加 `--no-images`。需要保留版式 JSON 时，必须在对话中明确说明（如"保留版式信息""同时保留 JSON"），否则不会生成。
+MinerU 提取默认把结果包中正文引用的图片落盘并插入提取稿（写入提取稿同目录的 `assets/images/{笔记序号}-figs/`，SVG 为 `assets/svgs/{笔记序号}-svgs/`），本地脚本（PDF/PPT、Word、HTML）同样落盘；落盘后按 `TexturaNexus` 技能的 imgformat 规范计算显示宽度，并把引用统一为 `<img src="..." width = {显示宽度}px>`。用户声明不插入图片时才加 `--no-images`。需要保留版式 JSON 时，必须在对话中明确说明（如"保留版式信息""同时保留 JSON"），否则不会生成。
 
-文件夹结构与文件归类的整理已独立为 `TexturaNexus` 技能（`texturanexus`），此类请求在其下处理。
+文件夹结构与文件归类的整理已独立为 `TexturaNexus` 技能，此类请求在其下处理。
 
-笔记的补充完善与逻辑调整不在本技能范围内；需要向已有笔记增补内容时改用 `novumvolume`。
+笔记的补充完善与逻辑调整不在本技能范围内；需要向已有笔记增补内容时改用 `NovumVolume`。
 
 ### 配置 MinerU API
 
@@ -66,7 +66,7 @@ PDF 导出复用本机 Markdown Preview Enhanced（MPE）扩展自带的主题�
 python scripts/md2pdf.py <文件或目录> [--out 输出目录] [--theme github-light] [--paper A4]
 ```
 
-输出默认放在源文件同目录、与源文件同名；完整选项与降级行为见 `references/ordinotarum-export.md`。
+输出默认放在源文件同目录、与源文件同名；完整选项与降级行为见 `references/OrdiNotarum-export.md`。
 
 已知差异：公式与 mermaid 图正常渲染；代码块无语法高亮；`tikz` 代码块不渲染（MPE 的 tikz 引擎在扩展内部，外部脚本无法调用），在 PDF 中以代码文本呈现。
 
@@ -108,7 +108,7 @@ python scripts/md2docx.py <文件或目录> [--out 输出目录] [--skip-existin
 - 公式转成 Word 原生公式对象（OMML），多行 `aligned` 环境按行拆分；无法转换时以 Cambria Math 保留 LaTeX 原文并在汇总中计数
 - mermaid 与 `tikz` 代码块保留为代码文本；缺失图片以红色提示文字占位并在汇总中计数
 
-完整说明见 `references/ordinotarum-export.md`。
+完整说明见 `references/OrdiNotarum-export.md`。
 
 ### 笔记工作流
 
@@ -128,7 +128,7 @@ flowchart TB
     n2 --> n3["wash"]
     n4["录音文件"] --> n5["转文字"]
     n5 --> n3
-    n3 --> n6["standardize"] & n11["novumvolume-add"]
+    n3 --> n6["standardize"] & n11["NovumVolume-add"]
     n7["临时电子笔记"] --> n6 & n11
     n6 --> n8>"核心笔记文件"]
     n8 --> n17["resenote"] & n12["自行整理"]
@@ -166,9 +166,9 @@ flowchart TB
 
 ### 作为子模块使用
 
-本仓库以 Git 子模块形式纳入 Syntacis 插件（路径 `skills/ordinotarum`），自身保留独立仓库与完整历史。
+本仓库以 Git 子模块形式纳入 Syntacis 插件（路径 `skills/OrdiNotarum`），自身保留独立仓库与完整历史。
 
 - 克隆父仓库：`git clone --recurse-submodules https://github.com/ursa-minor-alkaid/Syntacis.git`
 - 已克隆的父仓库：`git submodule update --init --recursive`
-- 在子模块内提交并推送后，回到父仓库执行 `git add skills/ordinotarum` 并提交，以更新 gitlink
+- 在子模块内提交并推送后，回到父仓库执行 `git add skills/OrdiNotarum` 并提交，以更新 gitlink
 
