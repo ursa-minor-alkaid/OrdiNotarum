@@ -3,7 +3,7 @@
  * 通义听悟批量转写脚本（Playwright + 持久化 Chrome 配置目录）
  *
  * 功能：
- *   读取指定课程目录下的 MP3，逐个上传到通义听悟网页端完成转写，等待完成后把
+ *   读取指定课程目录下的 MP3 或 M4A 音频，逐个上传到通义听悟网页端完成转写，等待完成后把
  *   原文导出为 Word（.docx）。状态与日志落在项目目录 local/tingwu 下，登录态保存在
  *   local/tingwu/chrome-profile，可断点续跑与复用已有任务。
  *
@@ -12,7 +12,7 @@
  *       --course 示例课程 [选项]
  *
  * 输入与输出：
- *   --in 未给时：<project_root>/archives/视频、音频资料下载/{课程名称}/*.mp3
+ *   --in 未给时：<project_root>/archives/视频、音频资料下载/{课程名称}/*.mp3 或 *.m4a
  *   输出默认：<project_root>/archives/视频文字提取稿/{序号}-{标题}.docx
  *   状态文件：<project_root>/local/tingwu/state.json
  *   日志目录：<project_root>/local/tingwu/logs/
@@ -485,11 +485,11 @@ function listAudioFiles(runtime, args) {
     throw new ArgError(`输入目录不存在：${runtime.inDir}`);
   }
   const files = fs.readdirSync(runtime.inDir)
-    .filter((name) => /\.mp3$/i.test(name))
+    .filter((name) => /\.(?:mp3|m4a)$/i.test(name))
     .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 
   let lessons = files.map((fileName) => {
-    const stem = fileName.replace(/\.mp3$/i, '');
+    const stem = fileName.replace(/\.(?:mp3|m4a)$/i, '');
     const match = stem.match(/^(\d+)-(.*)$/);
     const index = match ? String(match[1]).padStart(2, '0') : stem;
     const title = match ? match[2].trim() || stem : stem;

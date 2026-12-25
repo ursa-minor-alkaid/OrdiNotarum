@@ -89,7 +89,7 @@ U_TAG = "<u>{}</u>"
 DEFAULT_ANNOTATION_FONTS = "楷体,KaiTi,SimKai"
 
 HEADING_STYLE_RE = re.compile(r"^(?:Heading|标题)\s*(\d+)$")
-TITLE_STYLES = {"No Spacing", "无缩进", "Title", "标题"}
+TITLE_STYLES = {"No Spacing", "无缩进", "Title", "标题", "大标题"}
 QUOTE_STYLES = {"Quote", "Intense Quote", "引用", "明显引用"}
 LIST_BLOCK_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s")
 META_LINE_MAX = 120  # 生成信息行的最大字符数，超过视为普通段落

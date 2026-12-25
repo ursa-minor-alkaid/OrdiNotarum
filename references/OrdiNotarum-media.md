@@ -54,7 +54,7 @@
 | 网址 | B 站或 YouTube 链接 | 缺失时询问用户，不猜测 |
 | 课程名称 | 用于输出目录与资源目录命名 | 未给出时按链接的合集名或视频标题提出建议，由用户确认 |
 | 是否清洗 | 提取后是否按 `OrdiNotarum-wash` 规则清洗 | 默认清洗；用户明确表示不清洗时跳过 |
-| 是否保留视频 | 下载后是否保留视频文件 | 默认保留；用户要求只留音频时使用不保留视频的选项 |
+| 是否保留视频 | 下载后是否保留视频文件 | 默认保留；用户要求只留音频时使用 `--no-keep-video`（保留 MP3）或 `--audio-only`（只下音频原文件） |
 | 转写范围 | 全部讲次或指定序号、数量上限 | 默认处理全部讲次 |
 
 首次使用通义听悟需要用户在浏览器中人工扫码登录，应在本阶段提醒，不得由脚本代填凭据或绕过登录。
@@ -98,23 +98,26 @@
 
 ### 前置条件
 
-- 需要 `yt-dlp` 与 `ffmpeg`；`ffmpeg` 可通过环境变量 `FFMPEG_PATH` 指定，未设置时从 PATH 查找。缺失时脚本打印安装命令并以退出码 3 结束。
+- 需要 `yt-dlp` 与 `ffmpeg`；`ffmpeg` 可通过环境变量 `FFMPEG_PATH` 指定可执行文件或所在目录，未设置时从 PATH 查找。解析到的 ffmpeg 目录会同时通过 `--ffmpeg-location` 传给 yt-dlp，保证 yt-dlp 合并音视频时能找到 ffmpeg。缺失时脚本打印安装命令并以退出码 3 结束。
 - 默认直连；网络受限时用 `--proxy` 指定代理，需要浏览器登录态才能访问的内容用 `--cookies-from-browser` 读取本机浏览器 Cookie。
 
 ### 运行
 
 ```bash
 python scripts/fetch_media.py <URL> [--course 课程名称] [--project-root PATH]
-    [--out DIR] [--no-keep-video] [--video-quality worst|best|720p]
-    [--audio-bitrate 192k] [--proxy URL] [--cookies-from-browser chrome|edge|firefox]
+    [--out DIR] [--no-keep-video] [--audio-only] [--season]
+    [--video-quality worst|best|720p] [--audio-bitrate 192k]
+    [--proxy URL] [--cookies-from-browser chrome|edge|firefox]
     [--bvid-list FILE] [--skip-existing] [--dry-run] [--limit N]
 ```
 
 ### 输出内容
 
 - 默认下载最低画质的视频与最佳音频并合并为 mp4，再抽取 MP3（默认 192k）；默认保留视频，`--no-keep-video` 在抽取 MP3 后删除视频文件。
+- `--audio-only` 只下载最佳音频流，跳过视频下载、合并与转码，直接保留音频原文件（通常是 `.m4a`），不产出视频，耗时明显低于默认模式。
 - 默认输出到 `<project_root>/archives/视频、音频资料下载/{课程名称}/`，文件按 `{序号}-{标题}` 命名；标题中的 `/` 在 Windows 下由 yt-dlp 转义。
-- B 站合集通过 `view` 接口内嵌的 `ugc_season.episodes` 枚举讲次；该接口不可用或枚举失败时回退为逐个 bvid 下载。B 站合集列表接口 `seasons_archives_list` 有风控（返回 `-352`），不依赖该接口。
+- 单视频网址默认只处理 URL 指定的那个 bvid；该视频属于合集时，需要加 `--season` 才通过 `view` 接口内嵌的 `ugc_season`（优先 `episodes`，兼容 `sections`）展开整个合集，接口失败或没有合集字段时回退为单个 bvid。B 站空间合集/列表页网址通过合集列表接口枚举分集，失败时回退为交给 yt-dlp 处理该网址。
+- 下载后校验产物：默认模式必须是单个同时含音视频流的 mp4，`--audio-only` 模式必须是单个音频文件；未合并的分片、缺流或类型不符都按失败处理，并清理不合格文件与断点归档记录。
 - 续跑记录写入 `<project_root>/local/tingwu/fetch-archive.txt`，支持断点续跑；`--bvid-list` 可从文件读取待下载的 bvid 列表，逐条下载。
 - 打印每讲的下载结果、音频路径与失败项，供核对。
 
@@ -126,16 +129,18 @@ python scripts/fetch_media.py <URL> [--course 课程名称] [--project-root PATH
 | `--project-root <PATH>` | 指定 `<project_root>`，优先于环境变量与当前工作目录 |
 | `--out <DIR>` | 显式指定输出目录，覆盖默认的课程子目录 |
 | `--no-keep-video` | 抽取 MP3 后不保留视频文件 |
-| `--video-quality <档位>` | 视频画质：`worst`（默认）、`best`、`720p` |
+| `--audio-only` | 只下载最佳音频流，跳过视频下载、合并与转码，保留音频原文件（如 `.m4a`） |
+| `--season` | B 站视频网址属于合集时，展开并处理整个合集；默认只处理 URL 指定的 bvid |
+| `--video-quality <档位>` | 视频画质：`worst`（默认）、`best`、`720p`；`--audio-only` 时不生效 |
 | `--audio-bitrate <码率>` | MP3 码率，默认 `192k` |
 | `--proxy <URL>` | 指定代理；默认直连 |
 | `--cookies-from-browser <浏览器>` | 从 `chrome`、`edge` 或 `firefox` 读取 Cookie |
 | `--bvid-list <FILE>` | 从文件读取 bvid 列表逐条下载；与 `<URL>` 二选一，两者都缺或都给按参数无效处理（退出码 1） |
-| `--skip-existing` | 跳过已存在的同名视频或音频 |
+| `--skip-existing` | 跳过已存在的同名音频或视频 |
 | `--dry-run` | 只列出待处理的讲次，不下载 |
 | `--limit <N>` | 最多处理 N 个讲次 |
 
-退出码：`0` 全部成功；`1` 用法错误或参数无效；`2` 下载、合并或转码失败（含部分讲次失败）；`3` 缺少 `yt-dlp` 或 `ffmpeg`。
+退出码：`0` 全部成功；`1` 用法错误或参数无效；`2` 下载、合并、转码或产物校验失败（含部分讲次失败）；`3` 缺少 `yt-dlp` 或 `ffmpeg`。
 
 ---
 
@@ -158,7 +163,7 @@ node scripts/tingwu_transcribe.js [--course 课程名称] [--project-root PATH] 
 
 ### 输出内容
 
-- 默认输入 `<project_root>/archives/视频、音频资料下载/{课程名称}/*.mp3`。
+- 默认输入 `<project_root>/archives/视频、音频资料下载/{课程名称}/*.mp3` 与 `*.m4a`。
 - 默认输出 `<project_root>/archives/视频文字提取稿/{序号}-{标题}.docx`。
 - 运行状态、日志与错误记录保存在 `<project_root>/local/tingwu/`（`state.json` 与 `logs/`）。
 - 轮询以 `getTransResult` 为权威判据，按「完成判据」与「卡死判据」执行；判定卡死后忽略该 taskId 并重新上传一次。提交失败与重传情况写入日志并计入汇报。
@@ -241,7 +246,8 @@ node scripts/tingwu_transcribe.js [--course 课程名称] [--project-root PATH] 
 - `status === 4` 表示上传中，不应当作失败；`status === 2` 才是失败；轮询请求必须带超时，避免静默挂起。
 - 首次扫码登录与登录过期都需要人工操作，脚本等待期间可能响铃；跨天复用登录态保存在 `local/tingwu/chrome-profile`。
 - 额度每日登录增加 10 小时，可累积，上限 400 小时；失败的提交不扣额度；额度用尽时页面会提示前往权益加油站，检测到即停止，不点击付费入口。
-- B 站合集枚举使用 `view` 接口的 `ugc_season.episodes`，失败时回退逐个 bvid；`seasons_archives_list` 接口可能触发风控并返回 `-352`。
+- B 站单视频网址默认只处理该视频本身；`--season` 通过 `view` 接口的 `ugc_season` 枚举合集分集，失败时回退单个 bvid；B 站空间合集页通过合集列表接口枚举，失败时交给 yt-dlp 处理。`seasons_archives_list` 接口可能触发风控并返回 `-352`。
 - `extract_docx.py` 默认输出 `{stem}.md`，必须显式传 `--suffix 提取` 才得到 `{stem}-提取.md`。
 - 清洗会在原文件上覆盖并改名为 `{stem}-去噪.md`，没有 dry-run 与开关；用户明确不需要清洗时才跳过，并把最终文件命名为 `{序号}-{标题}.md`。
 - 导出的 docx 是转写结果的原始凭证，不删除；中间提取稿与副本统一放到 `local/tingwu/extract/`，不留在 `archives/` 中。
+- `--audio-only` 产出的 m4a 无法用 MP3 帧头估算时长，听悟脚本按时长未知处理：仍会提交转写，但额度预检与 `--max-hours` 统计不计入这一讲，额度是否够用依赖页面「转写时长已用完」文案兜底。

@@ -107,7 +107,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 
 - 前置确认（网址、课程名称、是否清洗默认清洗、是否保留视频默认保留）与强制两阶段流程（先出方案并暂停，确认后再执行）
 - 目录与产物约定（视频音频在 `<project_root>/archives/视频、音频资料下载/{课程名称}/`，docx 在 `<project_root>/archives/视频文字提取稿/`，Markdown 在 `<project_root>/resources/{课程名称}-视频文字提取稿/`，登录态与状态在 `<project_root>/local/tingwu/`）
-- 下载脚本（`scripts/fetch_media.py`：yt-dlp 下载最低画质视频与最佳音频并合并 mp4，ffmpeg 抽 MP3；B 站合集用 `view` 接口内嵌讲次枚举，失败回退逐个 bvid；断点续跑与常用选项）
+- 下载脚本（`scripts/fetch_media.py`：yt-dlp 下载最低画质视频与最佳音频并合并 mp4，ffmpeg 抽 MP3；`--audio-only` 只下最佳音频流并跳过合并与转码；单视频网址默认只处理该 bvid，`--season` 才用 `view` 接口内嵌讲次枚举合集，失败回退单个 bvid；下载后校验产物；断点续跑与常用选项）
 - 转写脚本（`scripts/tingwu_transcribe.js`：Node 与 playwright 驱动通义听悟网页端，首次人工扫码登录与登录态复用，额度规则与守卫，`getTransResult` 完成判据、卡死判定与重传一次，固定导出 docx）
 - 通义听悟登录、额度与网页端判据，以及不点击付费入口、不改动已有任务、不破解验证码、不走代理等安全护栏
 - docx → Markdown 流程（`extract_docx.py --suffix 提取` 提取、默认按 `OrdiNotarum-wash` 清洗、归档到 `resources/` 与中间产物归档）
