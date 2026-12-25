@@ -12,6 +12,7 @@
 - [ ] 考虑增加一个从很大的pdf中读取单页pdf的功能
 - [x] 新增 caption 模块：批量调视觉 API 为笔记图片生成描述并写回 `2026年12月8日：已完成；caption_images.py + TOML 配置（系统提示词可编辑）+ jsonl 账本幂等续跑`
 - [x] 将 add 与 caption 迁出本技能 `2026年12月11日：已完成；两者连同测试迁移至 NovumVolume，caption 更名为 depict，本技能不再保留相关脚本、规范或配置模板`
+- [x] 新增 media 模块：B站/YouTube 音视频下载（`fetch_media.py`）与通义听悟转写（`tingwu_transcribe.js`），并转为每讲一个 Markdown `2026年12月25日：已完成`
 
 
 

@@ -1,6 +1,6 @@
 ---
 name: "OrdiNotarum"
-description: "通用笔记整理相关技能，包括：初始化并整理笔记（OCR结果）、将笔记规范化整理、提取PDF/PPT/Word/图片/HTML内容并整理成文、将笔记批量导出为 PDF 或 Word 等；用户说有关笔记整理时，使用该技能"
+description: "通用笔记整理相关技能，包括：初始化并整理笔记（OCR结果）、将笔记规范化整理、提取PDF/PPT/Word/图片/HTML内容并整理成文、将笔记批量导出为 PDF 或 Word、B站/YouTube 音视频下载与通义听悟转写等；用户说有关笔记整理时，使用该技能"
 ---
 
 # 通用笔记整理助手
@@ -12,6 +12,7 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 | 占位 | 含义 |
 |---|---|
 | `<plugin_root>` | 插件安装根目录，即同时包含 `plugin.json` 与 `skills/` 的目录；由本技能 `SKILL.md` 所在目录上溯两级定位 |
+| `<project_root>` | 使用插件的项目根目录；识别顺序为环境变量 `SYNTACIS_PROJECT_ROOT` → 命令行参数 `--project-root` → 当前工作目录 |
 
 - 写入文件时读取 `<plugin_root>/shared/fileops/fileops.md`：目标不存在时新建，已存在时覆盖写入，不另存副本、不创建备份。
 - 只有 `wash`、`standardize` 在体量超过约 7000 字/词时调用 `<plugin_root>/shared/fileops/divide&conquer.md` 分块处理，由主 agent 用 LLM 判断切分，不调用脚本、不按行数切分；其余模块不调用分块处理逻辑。
@@ -25,12 +26,16 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 - 要求将笔记规范化整理 / 生成整理版
 - 要求将 PDF/PPT/Word/图片/HTML 的内容提取或整理出来（形成整理文档）
 - 要求把笔记导出为 PDF 或 Word（单个文件或整个目录批量导出）；只说"导出笔记"未指定格式时，先询问需要 PDF、Word 还是两者都要
+- 给出 B 站或 YouTube 网址，要求下载音视频并转成文字稿
+- 要求把课程音视频批量转成文字稿（通义听悟转写）
 
 ---
 
 ## 功能与引用指引
 
-本 Skill 包含四个核心功能模块，分别定义在 `references/` 目录下的独立文件中。请根据用户的具体需求，查阅对应文件并按其规范执行。
+本 Skill 包含五个核心功能模块，分别定义在 `references/` 目录下的独立文件中。请根据用户的具体需求，查阅对应文件并按其规范执行。
+
+模块选择判据：已有文档（PDF/PPT/Word/图片/HTML）提取文字选 `extract`；原始文字稿或提取稿需要清洗去噪选 `wash`；需要重组为规范化笔记选 `standardize`；需要导出 PDF 或 Word 选 `export`；提供 B 站或 YouTube 网址、或要求把课程音视频批量转成文字稿（通义听悟转写）选 `media`。无法判断时先询问用户；需求不属于任一模块时说明依据并指向正确模块或技能。
 
 文件夹结构与文件归类的整理已独立为 `TexturaNexus` 技能，本 Skill 不再涉及；遇到此类请求时改用该技能。
 
@@ -93,6 +98,20 @@ description: "通用笔记整理相关技能，包括：初始化并整理笔记
 - 常用选项（通用：`--out`、`--skip-existing`、`--exclude`；PDF 专有：`--compact`、`--theme`、`--paper`、`--margin`、`--wait` 等；Word 专有：`--omml-xsl`）
 - 渲染情况与降级行为（PDF：公式在解析前抽取并由 KaTeX 渲染，支持 `array` 等多行环境；Word：公式经 latex2mathml + MML2OMML.XSL 转为 OMML，多行环境按行拆分，转换失败时以 Cambria Math 按原 LaTeX 文本呈现并计数；`tikz` 两种格式均不渲染；mermaid 仅 PDF 渲染；Word 中缺失图片插入红色提示并计数；未装基础依赖时报错退出）
 - 失败处理要求（如实告知，不得声称已完成导出）
+
+### 5. B站/YouTube 音视频下载与通义听悟转写（media）
+
+适用于：给出 B 站或 YouTube 网址，要求下载音视频并转成文字稿；或要求把课程音视频批量转成文字稿（通义听悟转写）。
+
+请查阅 `references/OrdiNotarum-media.md`，其中详细定义了：
+
+- 前置确认（网址、课程名称、是否清洗默认清洗、是否保留视频默认保留）与强制两阶段流程（先出方案并暂停，确认后再执行）
+- 目录与产物约定（视频音频在 `<project_root>/archives/视频、音频资料下载/{课程名称}/`，docx 在 `<project_root>/archives/视频文字提取稿/`，Markdown 在 `<project_root>/resources/{课程名称}-视频文字提取稿/`，登录态与状态在 `<project_root>/local/tingwu/`）
+- 下载脚本（`scripts/fetch_media.py`：yt-dlp 下载最低画质视频与最佳音频并合并 mp4，ffmpeg 抽 MP3；B 站合集用 `view` 接口内嵌讲次枚举，失败回退逐个 bvid；断点续跑与常用选项）
+- 转写脚本（`scripts/tingwu_transcribe.js`：Node 与 playwright 驱动通义听悟网页端，首次人工扫码登录与登录态复用，额度规则与守卫，`getTransResult` 完成判据、卡死判定与重传一次，固定导出 docx）
+- 通义听悟登录、额度与网页端判据，以及不点击付费入口、不改动已有任务、不破解验证码、不走代理等安全护栏
+- docx → Markdown 流程（`extract_docx.py --suffix 提取` 提取、默认按 `OrdiNotarum-wash` 清洗、归档到 `resources/` 与中间产物归档）
+- 汇报项（完成数、失败项与原因、每讲耗时、额度消耗、产物路径）
 
 ---
 

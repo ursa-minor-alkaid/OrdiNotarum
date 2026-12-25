@@ -15,6 +15,7 @@
 | 2 | 噪音清理     | 清理原始文字稿（OCR 识别 / 录音转文字 / Word 提取稿 / PDF/PPT 提取稿 / HTML 提取稿）：修错别字、修口音、公式转 LaTeX、去除提取噪音与署名权属信息，并用本篇前文已出现的实体消解跨句跨段悬空指代（仅本地消歧、不联网，无法判定时用 `<mark>` 标注）；按正文体量估算约 6000 至 7000 字/词为一个分割单位，超过时按章节与小节标题边界切分、串行调用子智能体，主 agent 维护跨窗实体追踪表并拼装校验，子智能体不可用时降级分批并如实汇报；在原文件上修改后重命名为 `{原文件名}-去噪.md`；不添加内容，除上述指代还原与噪音删除外不改动正文             | `references/OrdiNotarum-wash.md`         |
 | 3 | 规范化整理   | 将笔记重组为结构清晰的标准化笔记（`{原文件名}-标准化.md`）：有以往整理笔记则参考其格式，否则按笔记逻辑自行组织；仅调序不改内容，疑点用 `<mark>` 标注 | `references/OrdiNotarum-standardize.md`    |
 | 4 | 导出 PDF / Word | 把单个笔记或整个目录批量导出为 PDF 或 Word：PDF 版式复用本机 MPE 扩展自带的样式与 mermaid 资源，分普通与紧凑两档（普通档默认，正文 10pt、标题 H1~H6 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、上下边距 1cm、图片显式宽度收为 90%）；紧凑档沿用原紧凑字号（正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt），行距 1.75、上下边距 0.5cm、图片显式宽度收为 70%，代码块自动换行并使用浅灰底；Word 由 python-docx 生成，忠实还原标题等级、文字高亮与背景色、图片、表格、列表等；源笔记只读 | `references/OrdiNotarum-export.md`       |
+| 5 | B站/YouTube 音视频下载与通义听悟转写 | 给定 B 站或 YouTube 网址，经 `fetch_media.py` 下载最低画质视频与最佳音频并转换为 MP3，经 `tingwu_transcribe.js` 驱动通义听悟网页端转写并导出 docx，再由 `extract_docx.py` 与 `OrdiNotarum-wash` 生成每讲一个 Markdown 归档到 `resources/{课程名称}-视频文字提取稿/`；登录态与状态保存在 `local/tingwu/`，不点击付费入口、不改动已有任务、不破解验证码、不走代理 | `references/OrdiNotarum-media.md` |
 
 向已有笔记中添加内容（add）与为图片生成描述（depict）由 `NovumVolume` 技能负责；本技能只处理从原始材料到整理稿、提取稿和导出成品的流程。
 
@@ -28,6 +29,8 @@
 | `scripts/mineru_api.py`    | MinerU 精准解析 API（云端备选），适用于扫描件、复杂版式；支持 PDF/PPT/DOC 及图片（png/jpg/jpeg/jp2/webp/gif/bmp）OCR，支持多文件批量（每批 ≤ 50 个）与指定页码解析；默认输出 Markdown 并把结果包中正文引用的图片落盘到 `assets/images/{笔记序号}-figs/`（SVG 为 `assets/svgs/{笔记序号}-svgs/`）、正文引用改写为相对路径，`--no-images` 关闭图片输出；`--save-json` 时额外保存 `content_list.json` 与 `layout.json`；Token 通过 PowerShell 配置到环境变量 `MINERU_API_TOKEN` |
 | `scripts/md2pdf.py`        | 批量把 markdown 笔记导出为 PDF，版式复用本机 MPE 扩展样式：无头 Chrome 打印，样式与 mermaid 取自本机 MPE 扩展，公式用 KaTeX 渲染并内嵌字体；普通档为默认（正文 10pt、标题 20/18/16/14/13/12pt、文档标题 24pt、标题行距 1.3、正文行距 2 倍、图片宽度 90%），`--compact` 切紧凑档（正文 9pt、标题 14/13/12/11.5/11/10.5pt、文档标题 19pt、行距 1.75、上下页边距减半、图片宽度 70%）；代码块自动换行并使用浅灰底；导出后自检整页缩放并在汇总中单独提示；需要本机已装 MPE 扩展与 Chrome/Edge，不下载依赖，源笔记只读 |
 | `scripts/md2docx.py`       | 批量把 markdown 笔记导出为 Word（.docx）：python-docx 原生构建，还原 Heading 1-6 标题样式、加粗/斜体/删除线/下划线、`<mark>` 与 span 的任意背景色文字底纹、行内代码与代码块、引用、嵌套列表、表格、超链接与图片（本地/远程/data URI，按版心缩放）；公式转成 Word 原生公式对象（OMML），转换失败时退回 LaTeX 原文；基础依赖 `python-docx`、`markdown-it-py`，公式的附加依赖见“导出 Word”；源笔记只读 |
+| `scripts/fetch_media.py`   | 下载 B 站或 YouTube 单视频、合集或播放列表：yt-dlp 下载最低画质视频与最佳音频并合并 mp4，ffmpeg 抽取 MP3（默认 192k），默认保留视频；B 站合集用 `view` 接口内嵌 `ugc_season.episodes` 枚举，失败回退逐个 bvid；续跑记录写入 `<project_root>/local/tingwu/fetch-archive.txt`；依赖 `yt-dlp` 与 `ffmpeg`（可用环境变量 `FFMPEG_PATH` 指定），缺失时退出码 3 |
+| `scripts/tingwu_transcribe.js` | 驱动通义听悟网页端批量转写 MP3 并导出 docx（默认输入 `archives/视频、音频资料下载/{课程名称}/*.mp3`，默认输出 `archives/视频文字提取稿/{序号}-{标题}.docx`）：Node.js ≥ 18 与 playwright 驱动系统 Chrome，登录态与状态保存在 `<project_root>/local/tingwu/`；固定语言「中英文自由说」、固定导出 docx；首次与过期需人工扫码，额度不足停止提交，轮询以 `getTransResult` 为权威并带超时 |
 
 ## 使用
 
@@ -109,6 +112,16 @@ python scripts/md2docx.py <文件或目录> [--out 输出目录] [--skip-existin
 - mermaid 与 `tikz` 代码块保留为代码文本；缺失图片以红色提示文字占位并在汇总中计数
 
 完整说明见 `references/OrdiNotarum-export.md`。
+
+### 音视频下载与通义听悟转写
+
+依赖：`yt-dlp`、`ffmpeg`（下载与转音频），Node.js ≥ 18、`playwright`（通过 `NODE_PATH` 指向其所在 `node_modules`）与系统 Chrome（听悟网页端转写）。
+
+- 首次使用需要人工扫码登录通义听悟；登录态保存在 `<project_root>/local/tingwu/chrome-profile`，跨天复用，会话过期时脚本暂停并等待再次扫码
+- 每日登录获得 10 小时转写时长，可累积，上限 400 小时；额度不足时停止提交后续讲次，页面提示额度用完时脚本停止且不点击付费入口；失败的提交不扣额度
+- 转写固定导出 docx，默认输出到 `<project_root>/archives/视频文字提取稿/`；随后用 `extract_docx.py --suffix 提取` 提取，并按 `OrdiNotarum-wash` 规则默认清洗，归档到 `<project_root>/resources/{课程名称}-视频文字提取稿/`
+
+完整流程、脚本选项与安全约束见 `references/OrdiNotarum-media.md`。
 
 ### 笔记工作流
 
