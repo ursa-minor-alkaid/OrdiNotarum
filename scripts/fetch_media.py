@@ -4,10 +4,11 @@ r"""
 视频与音频资料下载脚本（OrdiNotarum-fetch 功能）
 
 功能：
-    根据网址下载视频，并用 ffmpeg 抽取 MP3 音频；默认保留原视频，输出目录中同时
-    得到同名的 .mp4 与 .mp3 文件。加 --audio-only 时只下载最佳音频流，跳过视频
-    下载、合并与转码，直接保留音频原文件（例如 .m4a）。适用于课程合集、播放列表
-    与单个视频的批量采集。
+    根据网址下载音频，默认只下载最佳音频流，跳过视频下载、合并与转码，直接保留
+    音频原文件（例如 .m4a），不产出视频。加 --with-video 时下载视频（默认最低
+    画质）与最佳音频并合并为 mp4，再用 ffmpeg 抽取 MP3，默认保留原视频；配合
+    --no-keep-video 在抽取 MP3 后删除视频文件。--audio-only 保留为兼容别名，等同
+    默认行为。适用于课程合集、播放列表与单个视频的批量采集。
 
     支持的站点由 yt-dlp 决定。B 站单视频网址默认只处理该 URL 指定的视频；加
     --season 时通过公开视图接口内嵌的 ugc_season 展开合集分集，接口失败或没有
@@ -22,11 +23,11 @@ r"""
     默认输出到 <project_root>/archives/视频、音频资料下载/{课程名称}/
     - 课程名称取 --course；未给时取合集或播放列表标题，单视频取视频标题；仍取不到
       用「未命名课程」
-    - 文件命名：{两位序号}-{标题}.mp4 与同名 .mp3（两位序号从 01 起）；--audio-only
-      只保留音频文件（如 .m4a）
+    - 文件命名：默认保留单个音频文件（如 {两位序号}-{标题}.m4a）；--with-video 时
+      为 {两位序号}-{标题}.mp4 与同名 .mp3（两位序号从 01 起）
     - 标题中的路径分隔符等非法字符由 yt-dlp 按 Windows 规则转义
-    - 下载后校验产物：默认模式必须是单个同时含音视频流的 mp4，--audio-only 模式
-      必须是单个音频文件；不满足时按失败处理
+    - 下载后校验产物：默认模式必须是单个音频文件，--with-video 模式必须是单个同时
+      含音视频流的 mp4；不满足时按失败处理
     - 断点续跑记录写入 <project_root>/local/tingwu/fetch-archive.txt
 
     project_root 取值顺序：
@@ -38,11 +39,12 @@ r"""
     --course NAME             课程名称（默认：合集或播放列表标题，单视频取视频标题）
     --project-root PATH       项目根目录
     --out DIR                 直接指定输出目录（不再拼接课程名称）
-    --no-keep-video           抽取 MP3 后删除视频文件
-    --audio-only              只下载最佳音频流，跳过视频下载、合并与转码
+    --with-video              下载视频与音频并合并 mp4，再抽取 MP3（默认只下载音频）
+    --no-keep-video           配合 --with-video 时，抽取 MP3 后删除视频文件
+    --audio-only              兼容别名，等同默认的只下载音频行为
     --season                  B 站视频网址属于合集时，展开并处理整个合集
-    --video-quality LEVEL     视频质量：worst（默认）/ best / 720p
-    --audio-bitrate RATE      MP3 码率（默认：192k，44.1kHz 立体声）
+    --video-quality LEVEL     视频质量：worst（默认）/ best / 720p，仅 --with-video 生效
+    --audio-bitrate RATE      MP3 码率（默认：192k，44.1kHz 立体声），仅 --with-video 生效
     --proxy URL               仅显式给出时使用代理；默认直连
     --cookies-from-browser N  仅显式给出时从指定浏览器读取 Cookie：chrome / edge / firefox
     --bvid-list FILE          bvid 列表文件（一行一个 bvid；可替代 URL）
@@ -91,7 +93,7 @@ DEFAULT_VIDEO_FORMAT = (
     "worstvideo+bestaudio/best"
 )
 
-# 只下音频模式的格式选择串
+# 默认（仅音频）模式的格式选择串
 AUDIO_ONLY_FORMAT = "bestaudio/best"
 
 # --video-quality 对应的格式选择串
@@ -130,7 +132,7 @@ BILI_SEASON_API = (
     "&page_num={page}&page_size=100"
 )
 
-# 音频扩展名（--audio-only 产物与已有音频识别）
+# 音频扩展名（默认仅音频产物与已有音频识别）
 AUDIO_EXTENSIONS = {
     ".mp3", ".m4a", ".aac", ".flac", ".opus", ".ogg", ".oga", ".wav", ".weba",
     ".webm",
@@ -196,14 +198,14 @@ def positive_int(text):
 def parse_args(argv=None):
     parser = RepositoryArgumentParser(
         add_help=False,
-        description="视频与音频资料下载脚本（yt-dlp 下载 + ffmpeg 抽取 MP3）",
+        description="音频与视频资料下载脚本（默认只下音频；--with-video 时下载视频并抽取 MP3）",
         epilog=(
             "示例：\n"
             "  python fetch_media.py \"https://www.bilibili.com/video/BV...\" --course 示例课程\n"
             "  python fetch_media.py \"https://www.bilibili.com/video/BV...\" --season --course 示例课程\n"
-            "  python fetch_media.py \"https://www.bilibili.com/video/BV...\" --audio-only --course 示例课程\n"
+            "  python fetch_media.py \"https://www.bilibili.com/video/BV...\" --with-video --course 示例课程\n"
             "  python fetch_media.py \"https://www.youtube.com/playlist?list=...\" --limit 5\n"
-            "  python fetch_media.py --bvid-list bvids.txt --no-keep-video\n"
+            "  python fetch_media.py --bvid-list bvids.txt --with-video --no-keep-video\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -211,17 +213,19 @@ def parse_args(argv=None):
     parser.add_argument("--course", help="课程名称（默认：合集或播放列表标题，单视频取视频标题）")
     parser.add_argument("--project-root", dest="project_root", help="项目根目录")
     parser.add_argument("--out", help="直接指定输出目录（不再拼接课程名称）")
+    parser.add_argument("--with-video", action="store_true",
+                        help="下载视频与最佳音频并合并为 mp4，再抽取 MP3（默认只下载音频）")
     parser.add_argument("--no-keep-video", action="store_true",
-                        help="抽取 MP3 后删除视频文件")
+                        help="配合 --with-video 使用：抽取 MP3 后删除视频文件（默认模式下忽略）")
     parser.add_argument("--audio-only", action="store_true",
-                        help="只下载最佳音频流，跳过视频下载、合并与转码")
+                        help="兼容别名，等同默认的只下载最佳音频流行为")
     parser.add_argument("--season", action="store_true",
                         help="B 站视频网址属于合集时，展开并处理整个合集")
     parser.add_argument("--video-quality", choices=("worst", "best", "720p"),
                         default="worst",
-                        help="视频质量：worst（默认）/ best / 720p")
+                        help="视频质量：worst（默认）/ best / 720p，仅 --with-video 生效")
     parser.add_argument("--audio-bitrate", default="192k",
-                        help="MP3 码率（默认：192k）")
+                        help="MP3 码率（默认：192k），仅 --with-video 生效")
     parser.add_argument("--proxy", help="仅显式给出时使用代理；默认直连")
     parser.add_argument("--cookies-from-browser",
                         choices=("chrome", "edge", "firefox"),
@@ -229,7 +233,7 @@ def parse_args(argv=None):
     parser.add_argument("--bvid-list", dest="bvid_list",
                         help="bvid 列表文件（一行一个 bvid）")
     parser.add_argument("--skip-existing", action="store_true",
-                        help="目标序号已有音频或视频时跳过")
+                        help="目标序号已有对应产物（默认音频；--with-video 时音频或视频）时跳过")
     parser.add_argument("--dry-run", action="store_true",
                         help="只解析并打印计划，不下载、不转换")
     parser.add_argument("--limit", type=positive_int,
@@ -245,6 +249,8 @@ def parse_args(argv=None):
         parser.error("请提供 <URL> 或 --bvid-list FILE")
     if args.url and not re.match(r"^https?://", args.url.strip(), re.I):
         parser.error(f"URL 需要以 http:// 或 https:// 开头：{args.url}")
+    if args.with_video and args.audio_only:
+        parser.error("--with-video 与 --audio-only 不能同时使用")
     if not BITRATE_RE.match(args.audio_bitrate):
         parser.error(f"--audio-bitrate 需要形如 192k / 320k / 1M，收到：{args.audio_bitrate}")
     return args
@@ -284,7 +290,7 @@ def ffmpeg_location(ffmpeg_path):
 
 def selected_format(args):
     """按模式返回 yt-dlp 的 -f 格式选择串。"""
-    if args.audio_only:
+    if not args.with_video:
         return AUDIO_ONLY_FORMAT
     return QUALITY_FORMATS[args.video_quality]
 
@@ -543,7 +549,7 @@ def build_ytdlp_common(ytdlp, args, ffmpeg):
         "--ffmpeg-location", ffmpeg_location(ffmpeg),
         "-f", selected_format(args),
     ]
-    if not args.audio_only:
+    if args.with_video:
         cmd.extend(["--merge-output-format", "mp4"])
     if args.proxy:
         cmd.extend(["--proxy", args.proxy])
@@ -666,8 +672,8 @@ def probe_streams(ffmpeg, media_path):
     return streams
 
 
-def validate_media(media_path, audio_only, ffmpeg):
-    """校验单个下载产物，返回 (ok, reason)。"""
+def validate_media(media_path, with_video, ffmpeg):
+    """校验单个下载产物；with_video 为假时要求纯音频文件，返回 (ok, reason)。"""
     if not media_path.is_file():
         return False, f"文件不存在：{media_path.name}"
     if media_path.stat().st_size == 0:
@@ -678,7 +684,7 @@ def validate_media(media_path, audio_only, ffmpeg):
     streams = probe_streams(ffmpeg, media_path)
     if streams is None:
         return False, f"无法探测媒体流：{media_path.name}"
-    if audio_only:
+    if not with_video:
         if suffix not in AUDIO_EXTENSIONS:
             return False, f"不是音频文件：{media_path.name}"
         if "audio" not in streams or "video" in streams:
@@ -693,7 +699,7 @@ def validate_media(media_path, audio_only, ffmpeg):
     return True, ""
 
 
-def validate_outputs(paths, audio_only, ffmpeg):
+def validate_outputs(paths, with_video, ffmpeg):
     """校验单个条目的下载产物：必须恰好一个文件且通过 validate_media。"""
     files = [p for p in paths if p.is_file()]
     if not files:
@@ -701,7 +707,7 @@ def validate_outputs(paths, audio_only, ffmpeg):
     if len(files) != 1:
         names = "、".join(p.name for p in files)
         return False, f"得到 {len(files)} 个文件，期望单个文件：{names}", None
-    ok, reason = validate_media(files[0], audio_only, ffmpeg)
+    ok, reason = validate_media(files[0], with_video, ffmpeg)
     if not ok:
         return False, reason, None
     return True, "", files[0]
@@ -775,11 +781,11 @@ def existing_media(out_dir, index):
 
 
 def finalize_media(media_path, ffmpeg, args):
-    """处理已通过校验的产物：默认模式抽 MP3，--audio-only 直接保留音频。
+    """处理已通过校验的产物：默认直接保留音频，--with-video 抽 MP3。
 
     成功返回最终音频或媒体路径，失败返回 None。
     """
-    if args.audio_only:
+    if not args.with_video:
         log(f"音频：{media_path}")
         return media_path
     mp3 = extract_mp3(ffmpeg, media_path, args.audio_bitrate, not args.no_keep_video)
@@ -792,12 +798,12 @@ def handle_single_item(item, index, ytdlp, ffmpeg, args, out_dir, archive_path):
     """处理单个 B 站条目，返回 success / failed / skipped。"""
     label = f"{index:02d} {item.get('title') or item['bvid']}"
     existing_a = existing_audio(out_dir, index)
-    existing_v = None if args.audio_only else existing_media(out_dir, index)
+    existing_v = existing_media(out_dir, index) if args.with_video else None
     if args.skip_existing and (existing_a or existing_v):
         log(f"{label}：已有同名文件，跳过（{(existing_a or existing_v).name}）")
         return "skipped"
     if args.dry_run:
-        mode = "音频" if args.audio_only else "视频与音频"
+        mode = "视频与音频" if args.with_video else "音频"
         log(f"[dry-run] 计划下载{mode}：{label}（https://www.bilibili.com/video/{item['bvid']}）")
         return "skipped"
 
@@ -810,23 +816,23 @@ def handle_single_item(item, index, ytdlp, ffmpeg, args, out_dir, archive_path):
         "--print", "after_move:filepath",
         "-o", out_template,
     ]
-    mode_suffix = "（仅音频）" if args.audio_only else ""
+    mode_suffix = "" if args.with_video else "（仅音频）"
     log(f"开始下载{mode_suffix}：{label}")
     code, paths, stderr = run_ytdlp(ytdlp, ffmpeg, args, extra, url)
 
     downloaded = [p for p in paths if p.is_file()]
     if downloaded:
-        ok, reason, media_path = validate_outputs(downloaded, args.audio_only, ffmpeg)
+        ok, reason, media_path = validate_outputs(downloaded, args.with_video, ffmpeg)
         if not ok:
             warn(f"{label}：产物校验失败：{reason}")
             cleanup_failed_download(out_dir, index, downloaded, archive_path, item["bvid"])
             return "failed"
     else:
         existing_a = existing_audio(out_dir, index)
-        existing_v = None if args.audio_only else existing_media(out_dir, index)
-        if args.audio_only:
+        existing_v = existing_media(out_dir, index) if args.with_video else None
+        if not args.with_video:
             if existing_a:
-                ok, reason = validate_media(existing_a, True, ffmpeg)
+                ok, reason = validate_media(existing_a, False, ffmpeg)
                 if ok:
                     log(f"{label}：已有音频，跳过（{existing_a.name}）")
                     return "skipped"
@@ -834,7 +840,7 @@ def handle_single_item(item, index, ytdlp, ffmpeg, args, out_dir, archive_path):
                 cleanup_failed_download(out_dir, index, [existing_a], archive_path, item["bvid"])
                 return "failed"
         elif existing_v:
-            ok, reason = validate_media(existing_v, False, ffmpeg)
+            ok, reason = validate_media(existing_v, True, ffmpeg)
             if not ok:
                 warn(f"{label}：已有视频校验失败：{reason}")
                 cleanup_failed_download(out_dir, index, [existing_v], archive_path, item["bvid"])
@@ -859,7 +865,8 @@ def handle_generic_url(url, ytdlp, ffmpeg, args, out_dir, archive_path):
     """处理通用 URL（YouTube 等播放列表交给 yt-dlp）。返回统计字典。"""
     stats = {"success": 0, "failed": 0, "skipped": 0}
     if args.dry_run:
-        log(f"[dry-run] 计划下载（yt-dlp 处理播放列表）：{url}")
+        mode = "视频与音频" if args.with_video else "音频"
+        log(f"[dry-run] 计划下载{mode}（yt-dlp 处理播放列表）：{url}")
         stats["skipped"] += 1
         return stats
 
@@ -875,13 +882,13 @@ def handle_generic_url(url, ytdlp, ffmpeg, args, out_dir, archive_path):
     if args.limit:
         extra.extend(["--playlist-end", str(args.limit)])
 
-    mode_suffix = "（仅音频）" if args.audio_only else ""
+    mode_suffix = "" if args.with_video else "（仅音频）"
     log(f"开始下载{mode_suffix}：{url}")
     code, paths, stderr = run_ytdlp(ytdlp, ffmpeg, args, extra, url)
     for media_path in paths:
         if not media_path.is_file():
             continue
-        ok, reason = validate_media(media_path, args.audio_only, ffmpeg)
+        ok, reason = validate_media(media_path, args.with_video, ffmpeg)
         if not ok:
             warn(f"产物校验失败：{reason}")
             stats["failed"] += 1

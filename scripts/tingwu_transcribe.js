@@ -44,6 +44,8 @@
  *   - 不删除或修改账号已有任务；已有进行中/已完成任务只复用。
  *   - 不自动破解验证码或滑块；需要时等待人工处理。
  *   - 不走代理：浏览器以 --no-proxy-server 启动。
+ *   - ffprobe 为可选：非 MP3 音频（例如默认下载的 .m4a）或 MP3 帧头估算失败时调用
+ *     ffprobe 读取 format=duration，用于额度预检与 --max-hours 统计；未找到时按时长未知处理。
  *
  * 退出码：
  *   0  全部完成
@@ -124,7 +126,9 @@ function printHelp() {
   - 默认输入目录需要 --course 或 --in 之一；输出文件名取 {序号}-{标题}.docx
   - 状态与日志在 <project_root>/local/tingwu 下，登录态保存在同目录的 chrome-profile
   - 不点击任何付费/开通类按钮，不修改或删除账号已有任务，不自动处理验证码或滑块
-  - 浏览器不走代理`);
+  - 浏览器不走代理
+  - ffprobe 为可选：非 MP3 音频（如默认下载的 .m4a）或 MP3 帧头估算失败时用 ffprobe
+    估算时长，用于额度预检与 --max-hours 统计；未找到时按时长未知处理`);
 }
 
 function nextValue(argv, i, name) {
@@ -480,6 +484,64 @@ function estimateMp3DurationSec(filePath) {
   return (audioBytes * 8) / (first.bitrate * 1000);
 }
 
+let ffprobePathCache;
+let ffprobeMissingNoted = false;
+
+/**
+ * 定位 ffprobe：先查环境变量 FFMPEG_PATH（文件或目录）同目录下的 ffprobe(.exe)，
+ * 再查 PATH；未找到返回 null。
+ */
+function findFfprobe() {
+  const names = process.platform === 'win32' ? ['ffprobe.exe', 'ffprobe'] : ['ffprobe'];
+  const envValue = (process.env.FFMPEG_PATH || '').trim();
+  if (envValue) {
+    const expanded = expandHome(envValue);
+    let dir;
+    try {
+      dir = fs.statSync(expanded).isDirectory() ? expanded : path.dirname(expanded);
+    } catch {
+      dir = path.dirname(expanded);
+    }
+    for (const name of names) {
+      const candidate = path.join(dir, name);
+      try {
+        if (fs.statSync(candidate).isFile()) return candidate;
+      } catch {}
+    }
+  }
+  for (const name of names) {
+    const probe = spawnSync(name, ['-version'], { stdio: 'ignore' });
+    if (probe.status === 0) return name;
+  }
+  return null;
+}
+
+function resolveFfprobe() {
+  if (ffprobePathCache === undefined) ffprobePathCache = findFfprobe();
+  return ffprobePathCache;
+}
+
+/**
+ * 用 ffprobe 读取 format=duration（秒）估算时长；ffprobe 不可用或解析失败返回 null。
+ */
+function estimateDurationWithFfprobe(filePath) {
+  const ffprobe = resolveFfprobe();
+  if (!ffprobe) return null;
+  try {
+    const result = spawnSync(ffprobe, [
+      '-v', 'error',
+      '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1',
+      filePath,
+    ], { encoding: 'utf8', timeout: 30000 });
+    if (result.status !== 0) return null;
+    const seconds = parseFloat(String(result.stdout || '').trim());
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+  } catch {
+    return null;
+  }
+}
+
 function listAudioFiles(runtime, args) {
   if (!fs.existsSync(runtime.inDir) || !fs.statSync(runtime.inDir).isDirectory()) {
     throw new ArgError(`输入目录不存在：${runtime.inDir}`);
@@ -496,7 +558,15 @@ function listAudioFiles(runtime, args) {
     const filePath = path.join(runtime.inDir, fileName);
     let sizeMB = null;
     try { sizeMB = +(fs.statSync(filePath).size / (1024 * 1024)).toFixed(1); } catch {}
-    const durationSec = estimateMp3DurationSec(filePath);
+    // MP3 帧头估算仅适用于 .mp3；m4a 会误命中帧同步字，直接走 ffprobe 兜底
+    let durationSec = /\.mp3$/i.test(fileName) ? estimateMp3DurationSec(filePath) : null;
+    if (durationSec == null) {
+      durationSec = estimateDurationWithFfprobe(filePath);
+      if (durationSec == null && !resolveFfprobe() && !ffprobeMissingNoted) {
+        ffprobeMissingNoted = true;
+        log('未找到 ffprobe，无法估算非 MP3 音频时长，按时长未知处理（可设置 FFMPEG_PATH 指向 ffmpeg 所在目录）');
+      }
+    }
     return {
       index,
       title,
@@ -1913,6 +1983,8 @@ if (require.main === module) {
 module.exports = {
   parseArgs,
   estimateMp3DurationSec,
+  findFfprobe,
+  estimateDurationWithFfprobe,
   listAudioFiles,
   resolveProjectRoot,
   resolveRuntime,
