@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-2.1.1-blue" alt="version">
-  <img src="https://img.shields.io/badge/update-2026.12.08-green" alt="update">
+  <img src="https://img.shields.io/badge/update-2026.12.26-green" alt="update">
 </p>
 
 通用笔记整理技能，处理 OCR 识别笔记、课堂笔记、读书笔记等各类 markdown 笔记的整理与归档。
@@ -54,7 +54,7 @@ MinerU 提取默认把结果包中正文引用的图片落盘并插入提取稿�
 
 云端提取（`scripts/mineru_api.py`）需配置 Token；本地提取（`extract_pdf_pptx.py`、`extract_docx.py`、`extract_html.py`）无需配置。
 
-Token 由环境变量 `MINERU_API_TOKEN` 提供，脚本不读磁盘上的 Token 文件。创建 Token、用 PowerShell 写入环境变量、验证与常见报错的完整步骤见仓库根 `docs/mineru-接口配置教程.md`。
+Token 由环境变量 `MINERU_API_TOKEN` 提供，脚本不读磁盘上的 Token 文件。创建 Token、用 PowerShell 写入环境变量、验证与常见报错的完整步骤见 Syntacis 仓库根 `docs/接口配置.md` 的「MinerU 云端提取（OrdiNotarum）」一节。
 
 ### 导出 PDF（需自行安装 MPE 扩展）
 
